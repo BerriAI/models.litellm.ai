@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSnapshot } from "../server/catalog.js";
 import { querySession } from "../server/query.js";
 import { runAgent, gatewayConfig } from "../server/agent.js";
+
+// Agent behavior tests stub inference; exporter behavior has its own transport tests.
+beforeEach(() => vi.stubEnv("OTEL_SDK_DISABLED", "true"));
+afterEach(() => vi.unstubAllEnvs());
 
 const snapshot = buildSnapshot(
   {
