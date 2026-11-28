@@ -140,7 +140,7 @@ Set these server-side environment variables in the hosting project's production 
 | Variable | Value |
 | --- | --- |
 | `LITELLM_PROXY_API_BASE` | Your gateway's HTTPS API base, with or without `/v1` |
-| `LITELLM_PROXY_API_KEY` | A dedicated inference-only virtual key restricted to the three model aliases below |
+| `LITELLM_PROXY_API_KEY` | A dedicated virtual key restricted to the three model aliases below, with trace ingestion enabled |
 | `CF_ACCESS_CLIENT_ID` | Cloudflare Access service-token client ID, when the gateway requires Access |
 | `CF_ACCESS_CLIENT_SECRET` | The matching Cloudflare client secret; set both Access variables together |
 
@@ -164,6 +164,12 @@ Requests have a five-second body-reading deadline and a 256 KiB JSON body limit,
 For local use, export the same variables in your shell and run `npm run dev`. A gateway port-forward on localhost is also supported. Ask a provider-support question, then a pricing follow-up. Confirm that answers finish, copying includes only the answer, and browser network requests go only to `/api/ask` for inference. Missing credentials return 503; gateway failures show a retry action. Canceling stops the upstream request. A fresh server can spend additional time loading the public catalog.
 
 `server/catalog.ts` loads the site's existing public sources and generates the schema from their current fields. New price and capability fields become queryable without adding question-specific tools. `query_catalog` runs read-only SQLite in an isolated worker with a memory limit, a query deadline, and explicit pagination. It supports joins, JSON, aggregates and calculations across the full tables. Model requests have no application output-token cap. Catalog caches last five minutes; release dates and catalog-addition dates remain separate. The published changelog has a limited time window, and missing prices/dates remain unknown. Benchmark scores are not included in this query layer.
+
+### Lens tracing
+
+The agent sends OTLP/HTTP protobuf traces to its model gateway's `/v1/traces` endpoint, using `LITELLM_PROXY_API_KEY` and the same optional Cloudflare Access credentials as inference. Enable Lens forwarding on that gateway and permit trace ingestion for the key. No separate Lens endpoint or tracing key is needed. Set `OTEL_SDK_DISABLED=true` to turn off tracing. Export failures leave answers available and log a fixed warning without credentials.
+
+After deploying, ask a model question and a follow-up. In Lens, open `litellm-models-agent` and confirm both turns, model usage, and catalog tool spans appear in one trace. Verify each Vercel environment before removing its old `LITELLM_TRACING_KEY` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, then redeploy. Keep the gateway key and Cloudflare Access credentials. Removing variables does not revoke the tracing key in Lens; older deployments still need their original settings. Existing conversations start a new trace on their first turn after this change because trace references now use the gateway key for signing.
 
 ### LiteLLM coding-agent pilot
 

@@ -44,17 +44,21 @@ const disabled: Tracing = {
 };
 
 export function createTracing(gateway: Gateway, env = process.env): Tracing {
-  const endpoint = env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
-  const key = env.LITELLM_TRACING_KEY;
-  if (!endpoint || !key) return disabled;
+  const key = gateway.key;
+  if (env.OTEL_SDK_DISABLED === "true" || !gateway.base || !key)
+    return disabled;
   const secrets = [
     gateway.key,
     gateway.clientId,
     gateway.clientSecret,
-    key,
+    env.LITELLM_TRACING_KEY,
   ].filter((value): value is string => Boolean(value));
   try {
-    const url = new URL(endpoint);
+    const url = new URL(gateway.base);
+    const validCredential = (value: string | undefined) =>
+      typeof value === "string" && /^[\x21-\x7e]+$/.test(value);
+    const accessConfigured =
+      gateway.clientId !== undefined || gateway.clientSecret !== undefined;
     const protocol =
       env.OTEL_EXPORTER_OTLP_TRACES_PROTOCOL || env.OTEL_EXPORTER_OTLP_PROTOCOL;
     if (
@@ -67,15 +71,25 @@ export function createTracing(gateway: Gateway, env = process.env): Tracing {
           url.protocol === "http:" &&
           ["127.0.0.1", "localhost"].includes(url.hostname)
         )) ||
-      key === gateway.key ||
-      key === gateway.clientId ||
-      key === gateway.clientSecret ||
+      !validCredential(key) ||
+      (accessConfigured &&
+        (!validCredential(gateway.clientId) ||
+          !validCredential(gateway.clientSecret))) ||
       (protocol && protocol !== "http/protobuf")
     )
       throw new Error("Invalid tracing configuration");
+    url.pathname = `${url.pathname.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/traces`;
     const exporter = new OTLPTraceExporter({
       url: url.href,
-      headers: { Authorization: `Bearer ${key}` },
+      headers: {
+        Authorization: `Bearer ${key}`,
+        ...(accessConfigured
+          ? {
+              "CF-Access-Client-Id": gateway.clientId!,
+              "CF-Access-Client-Secret": gateway.clientSecret!,
+            }
+          : {}),
+      },
       timeoutMillis: 2000,
     });
     const provider = new NodeTracerProvider({
@@ -211,7 +225,7 @@ export function createTracing(gateway: Gateway, env = process.env): Tracing {
     };
   } catch {
     console.warn(
-      "Lens tracing is disabled. Check the tracing endpoint, protocol, and dedicated key.",
+      "Lens tracing is disabled. Check the gateway endpoint, credentials, and tracing protocol.",
     );
     return disabled;
   }

@@ -6,12 +6,12 @@ import type { ReadableSpan } from "@opentelemetry/sdk-trace-node";
 
 const exported = vi.hoisted(() => ({
   spans: [] as ReadableSpan[],
-  options: [] as { headers: Record<string, string> }[],
+  options: [] as { url: string; headers: Record<string, string> }[],
   fail: false,
 }));
 vi.mock("@opentelemetry/exporter-trace-otlp-proto", () => ({
   OTLPTraceExporter: class {
-    constructor(options: { headers: Record<string, string> }) {
+    constructor(options: { url: string; headers: Record<string, string> }) {
       exported.options.push(options);
     }
     export(
@@ -83,6 +83,7 @@ beforeEach(() => {
   exported.spans.length = 0;
   exported.options.length = 0;
   exported.fail = false;
+  vi.stubEnv("OTEL_SDK_DISABLED", "false");
   vi.stubEnv("LITELLM_TRACING_KEY", tracingKey);
   vi.stubEnv(
     "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
@@ -154,7 +155,7 @@ describe("agent tracing", () => {
     });
   });
 
-  it("redacts configured credentials and uses only the dedicated tracing credential for export", async () => {
+  it("redacts credentials and exports only to the model gateway with its credentials", async () => {
     const content = [
       gateway.key,
       gateway.clientId,
@@ -176,8 +177,13 @@ describe("agent tracing", () => {
     for (const secret of content.split(" "))
       expect(attributes).not.toContain(secret);
     expect(attributes).toContain("[REDACTED]");
-    expect(exported.options[0].headers).toEqual({
-      Authorization: `Bearer ${tracingKey}`,
+    expect(exported.options[0]).toMatchObject({
+      url: "https://gateway.example.com/v1/traces",
+      headers: {
+        Authorization: `Bearer ${gateway.key}`,
+        "CF-Access-Client-Id": gateway.clientId,
+        "CF-Access-Client-Secret": gateway.clientSecret,
+      },
     });
   });
 
@@ -344,8 +350,10 @@ describe("agent tracing", () => {
       );
       await tracing.shutdown();
     }
-    vi.stubEnv("LITELLM_TRACING_KEY", "example-rotated-tracing-credential");
-    const rotated = createTracing(gateway);
+    const rotated = createTracing({
+      ...gateway,
+      key: "example-rotated-gateway-credential",
+    });
     await rotated.conversation(
       {
         context,
@@ -359,26 +367,57 @@ describe("agent tracing", () => {
     await rotated.shutdown();
   });
 
-  it("does not export with incomplete, invalid, or shared inference credentials", async () => {
+  it.each([
+    ["https://gateway.example.com", "https://gateway.example.com/v1/traces"],
+    [
+      "https://gateway.example.com/v1/",
+      "https://gateway.example.com/v1/traces",
+    ],
+    [
+      "https://gateway.example.com/proxy/v1",
+      "https://gateway.example.com/proxy/v1/traces",
+    ],
+    ["http://localhost:4000", "http://localhost:4000/v1/traces"],
+  ])(
+    "derives the trace route from %s without a tracing key",
+    async (base, url) => {
+      const tracing = createTracing({ base, key: gateway.key }, {});
+      await tracing.span("run", {}, async () => {});
+      await tracing.shutdown();
+      expect(exported.options[0]).toMatchObject({
+        url,
+        headers: { Authorization: `Bearer ${gateway.key}` },
+      });
+    },
+  );
+
+  it("does not export with incomplete or unsafe gateway configuration", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const override of [
+      { base: "" },
+      { key: "" },
+      { key: "bad\nkey" },
+      { base: "http://untrusted.example.com/v1" },
+      { base: "https://gateway.example.com/v1?secret=example" },
+      { base: "https://gateway.example.com/v1#fragment" },
+      { base: "https://user:example@gateway.example.com/v1" },
+      { clientSecret: undefined },
+      { clientId: "" },
+    ]) {
+      const tracing = createTracing({ ...gateway, ...override });
+      expect(await tracing.span("run", {}, async () => "still works")).toBe(
+        "still works",
+      );
+      await tracing.shutdown();
+    }
+    expect(exported.options).toHaveLength(0);
+  });
+
+  it("honors explicit disabling and rejects an incompatible protocol", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const env of [
-      {},
-      { LITELLM_TRACING_KEY: tracingKey },
-      {
-        LITELLM_TRACING_KEY: gateway.key,
-        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
-          "https://lens.example.com/v1/traces",
-      },
-      {
-        LITELLM_TRACING_KEY: tracingKey,
-        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
-          "http://untrusted.example/v1/traces",
-      },
-      {
-        LITELLM_TRACING_KEY: tracingKey,
-        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:
-          "https://lens.example.com/v1/traces?secret=value",
-      },
+      { OTEL_SDK_DISABLED: "true" },
+      { OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: "grpc" },
     ]) {
       const tracing = createTracing(gateway, env);
       expect(await tracing.span("run", {}, async () => "still works")).toBe(
