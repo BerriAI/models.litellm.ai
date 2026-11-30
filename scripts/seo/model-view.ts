@@ -4,6 +4,7 @@
  */
 import { EMPTY_MODELS_DEV_INDEX, deriveModelMeta } from "../../src/modelMeta";
 import { modelProviderId } from "../../src/providerNames";
+import { getModelUsage, type ModelUsage } from "../../src/modelUsage";
 import { getVoiceUsage, type VoiceUsage } from "../../src/voiceUsage";
 import { FIRST_PARTY_PROVIDERS, type Group, type IntroPricing, type Member, type Overrides } from "./group";
 import { CHAT_MODES, IMAGE_MODES, primaryMetric, rowPrices, type Metric, type RowPrices } from "./pricing";
@@ -17,6 +18,7 @@ export type RowView = {
   qualifier: string;
   modelString: string;
   mode: string;
+  usage: ModelUsage;
   voice?: VoiceUsage;
   prices: RowPrices;
   metric: Metric | null;
@@ -254,6 +256,7 @@ export function buildModelView(
       qualifier: qualifierFor(m),
       modelString: modelString(m.key, m.provider),
       mode: m.mode,
+      usage: getModelUsage({ mode: m.mode, supported_endpoints: m.row.supported_endpoints }),
       voice: getVoiceUsage({
         mode: m.mode,
         litellm_provider: m.provider,

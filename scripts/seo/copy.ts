@@ -6,6 +6,7 @@ import { article, int, listProse, longDate, monthYear, tokensShort, usd, usdShor
 import type { ModelView, RowView } from "./model-view";
 import { CHAT_MODES, IMAGE_MODES, UNIT_LABEL, leadsWithTokens } from "./pricing";
 import type { VoiceUsage } from "../../src/voiceUsage";
+import type { ModelUsage } from "../../src/modelUsage";
 
 export type Faq = { q: string; a: string };
 export type CostExample = { label: string; rows: { who: string; cost: number }[] };
@@ -18,24 +19,8 @@ export type PageCopy = {
   answer: string;
   faq: Faq[];
   examples: CostExample[];
-  endpoint: string;
+  usage: ModelUsage;
   voice?: VoiceUsage;
-};
-
-const ENDPOINTS: Record<string, string> = {
-  chat: "/v1/chat/completions",
-  completion: "/v1/completions",
-  responses: "/v1/responses",
-  embedding: "/v1/embeddings",
-  image_generation: "/v1/images/generations",
-  image_edit: "/v1/images/edits",
-  audio_speech: "/v1/audio/speech",
-  audio_transcription: "/v1/audio/transcriptions",
-  video_generation: "/v1/videos",
-  rerank: "/v1/rerank",
-  moderation: "/v1/moderations",
-  realtime: "/v1/realtime",
-  ocr: "/v1/ocr",
 };
 
 const where = (v: ModelView, r: RowView) =>
@@ -205,9 +190,10 @@ function examples(v: ModelView): CostExample[] {
   return list.filter((x): x is CostExample => x !== null);
 }
 
-function faq(v: ModelView, price: string | null, buildDate: string, endpoint: string, voice?: VoiceUsage): Faq[] {
+function faq(v: ModelView, price: string | null, buildDate: string, row: RowView): Faq[] {
   const items: Faq[] = [];
   const h = v.headline;
+  const { usage, voice } = row;
   if (price && h) {
     let a = `${price}.${introSentence(v)}`;
     const p = h.prices;
@@ -240,10 +226,12 @@ function faq(v: ModelView, price: string | null, buildDate: string, endpoint: st
         ? `Add the model to your LiteLLM proxy, then connect over WebSocket to ${voice.endpoint}. See the setup guide at ${voice.guide}.`
         : `Follow the voice setup guide for your provider at ${voice.guide}.`,
     });
-  } else if (h) {
+  } else {
     items.push({
-      q: `How do I call ${v.name} with an OpenAI-compatible API?`,
-      a: `Use the LiteLLM Python SDK with model="${h.modelString}", or add the model to the LiteLLM proxy's config.yaml and send requests to ${endpoint} from any OpenAI client. LiteLLM tracks the cost of every request at the prices on this page.`,
+      q: `How do I use ${v.name} with LiteLLM?`,
+      a: usage.example
+        ? `Call ${usage.example.sdk}() in the LiteLLM Python SDK with model="${row.modelString}", or configure the model on the LiteLLM proxy and send a POST request to ${usage.endpoint}.`
+        : `See the LiteLLM documentation at ${usage.guide} for setup and request examples.`,
     });
   }
   const yes = v.capabilities.filter((c) => c.supported).map((c) => c.label.toLowerCase().replace("pdf", "PDF"));
@@ -293,8 +281,6 @@ function describe(v: ModelView, price: string | null): string {
 export function pageCopy(v: ModelView, buildDate: string): PageCopy {
   const price = priceSentence(v);
   const row = v.headline ?? v.rows[0];
-  const voice = row?.voice;
-  const endpoint = voice?.endpoint ?? ENDPOINTS[row?.mode ?? v.mode] ?? "/v1/chat/completions";
   const tp = titlePrice(v);
   const base = tp ? `${v.name} API Pricing (${monthYear(buildDate)}): ${tp}` : `${v.name} API Pricing, Context Window & Providers`;
   const title = `${base} | LiteLLM`.length <= 70 ? `${base} | LiteLLM` : base;
@@ -311,9 +297,9 @@ export function pageCopy(v: ModelView, buildDate: string): PageCopy {
     h1: `${v.name} API Pricing`,
     priceSentence: price,
     answer,
-    faq: faq(v, price, buildDate, endpoint, voice),
+    faq: faq(v, price, buildDate, row),
     examples: examples(v),
-    endpoint,
-    voice,
+    usage: row.usage,
+    voice: row.voice,
   };
 }

@@ -165,6 +165,33 @@ describe("Models page search", () => {
     });
   });
 
+  it("shows Decisions examples on both code tabs in an expanded row", async () => {
+    vi.mocked(loadCatalogData).mockResolvedValueOnce({
+      items: [{
+        name: "gemini/gemini-decision-1",
+        litellm_provider: "gemini",
+        mode: "decisions",
+        supported_endpoints: ["/v1/decisions"],
+      }],
+      lines: [],
+      metadata: Promise.resolve(new Map()),
+      fetchedAt: Date.now(),
+    });
+    app = new App({ target: document.body, props: { compact: true } });
+    await vi.waitFor(() => expect(document.querySelector(".model-row")).not.toBeNull());
+    document.querySelector<HTMLTableRowElement>(".model-row")!.click();
+    await vi.waitFor(() => {
+      expect(document.querySelector(".expanded-content pre")?.textContent).toContain("from litellm import decisions");
+    });
+    const tabs = document.querySelectorAll<HTMLButtonElement>(".expanded-content .code-tab");
+    tabs[1].click();
+    await vi.waitFor(() => {
+      const code = document.querySelector(".expanded-content pre")?.textContent;
+      expect(code).toContain("/v1/decisions");
+      expect(code).not.toContain("/v1/chat/completions");
+    });
+  });
+
   it("should filter by the Mantle provider ID while displaying its name, prices, limits and routing snippet", async () => {
     const mantleModel = "bedrock_mantle/anthropic.claude-opus-5-5";
     vi.mocked(loadCatalogData).mockResolvedValueOnce({

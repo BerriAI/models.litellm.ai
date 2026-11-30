@@ -51,7 +51,7 @@ const views = () => {
   return new Map(groups.map((g) => [g.pageKey, buildModelView(g, slugs.get(g.pageKey)!, {}, {}, "2026-09-22")]));
 };
 
-describe("voice model setup", () => {
+describe("model setup", () => {
   const date = "2026-11-20";
   const render = (key: string, provider: string, mode: string, endpoints?: string[]) => {
     const [group] = groupCostMap({
@@ -61,8 +61,35 @@ describe("voice model setup", () => {
     const view = buildModelView(group, slug, {}, {}, date);
     const copy = pageCopy(view, date);
     const html = modelBody(view, copy, { buildDate: date, lastChanged: date, related: [], history: [], hubs: new Set() });
-    return { copy, use: html.split('<section id="use">')[1].split("</section>")[0], slug };
+    const markdown = modelMarkdown(view, copy, date);
+    return { copy, use: html.split('<section id="use">')[1].split("</section>")[0], markdown, slug };
   };
+
+  test.each([
+    ["gemini/gemini-decision-1", "gemini", "decisions", ["/v1/decisions"], "decisions", "/v1/decisions"],
+    ["vertex_ai/veo-3.0-generate-001", "vertex_ai", "video_generation", undefined, "video_generation", "/v1/videos"],
+    ["cohere/rerank-v3.5", "cohere", "rerank", undefined, "rerank", "/v1/rerank"],
+  ] as const)("uses the correct route and SDK throughout the page for %s", (key, provider, mode, endpoints, sdk, route) => {
+    const { use, copy, markdown, slug } = render(key, provider, mode, endpoints ? [...endpoints] : undefined);
+    expect(use).toContain(`<code>POST ${route}</code>`);
+    expect(use).toContain(`curl http://0.0.0.0:4000${route}`);
+    expect(use).toContain(`from litellm import ${sdk}`);
+    expect(use).toContain(`model_name: ${slug}`);
+    expect(use).toContain(`&quot;model&quot;: &quot;${slug}&quot;`);
+    expect(markdown).toContain(`from litellm import ${sdk}`);
+    expect(markdown).toContain(`POST ${route}`);
+    expect(copy.faq.some((f) => f.a.includes(`POST request to ${route}`))).toBe(true);
+    expect(use + markdown).not.toMatch(/\/v1\/chat\/completions|import completion/);
+  });
+
+  test("links to SystemOne when the advertised route is not the Decisions API", () => {
+    const { use, copy, markdown } = render("fireworks_ai/accounts/fireworks/models/rune", "fireworks_ai", "decisions", ["/v1/systemone"]);
+    expect(use).toContain("<code>/v1/systemone</code>");
+    expect(use).toContain("/docs/decisions#v1systemone");
+    expect(use + markdown).not.toMatch(/curl http|from litellm|\/v1\/chat\/completions/);
+    expect(markdown).toContain("/docs/decisions#v1systemone");
+    expect(copy.faq.some((f) => f.a.includes("/docs/decisions#v1systemone"))).toBe(true);
+  });
 
   test.each([
     ["gpt-live-1", "openai"],
@@ -70,7 +97,7 @@ describe("voice model setup", () => {
     ["azure/gpt-live-1", "azure"],
   ])("starts a GPT-Live session for %s with the proxy alias", (key, provider) => {
     const { use, copy, slug } = render(key, provider, "realtime", ["/v1/live/sessions"]);
-    expect(copy.endpoint).toBe("/v1/live/sessions");
+    expect(copy.voice?.endpoint).toBe("/v1/live/sessions");
     expect(copy.faq.some((f) => f.a.includes("over WebSocket to /v1/live/sessions"))).toBe(true);
     expect(use).toContain("ws://localhost:4000/v1/live/sessions");
     expect(use).not.toContain("/v1/live/sessions?model=");
