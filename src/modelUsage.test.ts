@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
@@ -24,13 +26,10 @@ const modes = [
   ["ocr", "ocr", "/v1/ocr", "document"],
 ];
 
-function stripHtml(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, "")
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
+function highlightedText(html: string): string | null {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return template.content.textContent;
 }
 
 describe("model request examples", () => {
@@ -44,10 +43,10 @@ describe("model request examples", () => {
       expect(python).toContain("from litellm import " + sdk + "\n");
       expect(python).toContain("model=" + JSON.stringify(model));
       expect(python).toContain(field + "=");
-      expect(stripHtml(highlightSnippet(python, "python"))).toBe(python);
+      expect(highlightedText(highlightSnippet(python, "python"))).toBe(python);
 
       const curl = getLiteLLmProxyCurlSnippet(endpoint, usage.example!, model);
-      expect(stripHtml(highlightSnippet(curl, "curl"))).toBe(curl);
+      expect(highlightedText(highlightSnippet(curl, "curl"))).toBe(curl);
       const output = execFileSync(
         "bash",
         ["-c", 'curl() { printf "%s\\n" "$@"; }\n' + curl],
