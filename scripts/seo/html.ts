@@ -2,7 +2,7 @@
  * Static HTML for the generated pages. Everything a reader or crawler needs is
  * in the HTML. Interactive controls and the catalog assistant load separately.
  */
-import { getLiteLLmProxyCurlSnippet, getLiteLLmSdkSnippet } from "../../src/modelPresentation";
+import { getLiteLLmProxyCurlSnippet, getLiteLLmSdkSnippet } from "../../src/modelUsage";
 import { getVoiceWebSocketSnippet } from "../../src/voiceUsage";
 import { headlinePrice, type PageCopy } from "./copy";
 import { onCompareTool, TOOL_CSS } from "./compare-tool";
@@ -390,8 +390,8 @@ export function modelBody(v: ModelView, copy: PageCopy, ctx: ModelPageContext): 
   const anyOutlier = v.rows.some((r) => r.outlier);
   const others = h ? otherPrices(h) : [];
   const tableCaption = `${v.name} prices by provider in US dollars, token prices per 1M tokens, as of ${longDate(ctx.buildDate)}. Source: LiteLLM model price file.`;
-  const mode = h?.mode ?? v.mode;
-  const ms = h?.modelString ?? v.rows[0].modelString;
+  const usageRow = h ?? v.rows[0];
+  const ms = usageRow.modelString;
 
   const parts: string[] = [];
   parts.push(`<div class="head">
@@ -451,17 +451,23 @@ ${v.inputModalities.length ? `<p>Input: ${esc(v.inputModalities.join(", "))}.${v
     parts.push(`<section id="use"><h2>Use ${esc(v.name)} with LiteLLM</h2>
 <p>${endpoint ? `Connect to <code>${esc(endpoint)}</code> over WebSocket from your server. ` : ""}<a href="${esc(copy.voice.guide)}">Voice setup guide</a></p>
 ${snippet ? `<p>Set the provider variables in the config below and choose a <code>LITELLM_MASTER_KEY</code> that starts with <code>sk-</code>. Start the proxy with <code>litellm --config config.yaml</code>. For the example, set <code>LITELLM_API_KEY</code> to that key or to a virtual key with access to this model.</p>
-${codeBlock("cfg", "Proxy config.yaml", proxyConfig(v, h ?? v.rows[0]))}
+${codeBlock("cfg", "Proxy config.yaml", proxyConfig(v, usageRow))}
 ${codeBlock("websocket", "WebSocket (Python)", snippet)}` : ""}
 </section>`);
-  } else {
+  } else if (copy.usage.example) {
+    const { endpoint, example } = copy.usage;
     parts.push(`<section id="use"><h2>Use ${esc(v.name)} with LiteLLM</h2>
-<p>Call ${esc(v.name)} through the LiteLLM Python SDK, or put it behind the LiteLLM proxy and send OpenAI-format requests to <code>${copy.endpoint}</code>. LiteLLM tracks the cost of every request at these prices.</p>
+<p>Call ${esc(v.name)} through the LiteLLM Python SDK, or configure it on the LiteLLM proxy and send a <code>POST ${esc(endpoint)}</code> request. <a href="${esc(copy.usage.guide)}">API documentation</a></p>
 <div class="grid2">
-${codeBlock("sdk", "Python SDK", getLiteLLmSdkSnippet(mode, ms))}
-${h ? codeBlock("cfg", "Proxy config.yaml", proxyConfig(v, h)) : ""}
+${codeBlock("sdk", "Python SDK", getLiteLLmSdkSnippet(example, ms))}
+${codeBlock("cfg", "Proxy config.yaml", proxyConfig(v, usageRow))}
 </div>
-${codeBlock("curl", "Call the proxy", getLiteLLmProxyCurlSnippet(mode, v.slug))}
+${codeBlock("curl", "Call the proxy", getLiteLLmProxyCurlSnippet(endpoint, example, v.slug))}
+</section>`);
+  } else {
+    const { endpoint, guide } = copy.usage;
+    parts.push(`<section id="use"><h2>Use ${esc(v.name)} with LiteLLM</h2>
+<p>${endpoint ? `Endpoint <code>${esc(endpoint)}</code>. ` : ""}See the <a href="${esc(guide)}">LiteLLM API documentation</a> for setup and request examples.</p>
 </section>`);
   }
 

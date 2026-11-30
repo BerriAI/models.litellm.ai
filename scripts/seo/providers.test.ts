@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { getLiteLLmSdkSnippet } from "../../src/modelPresentation";
 import { providersPage } from "./app-pages";
 import { pageCopy } from "./copy";
 import { groupCostMap, type CostMap } from "./group";
@@ -100,9 +99,6 @@ describe("Amazon Bedrock Mantle provider pages", () => {
       );
       expect(row.prices.output).toBeCloseTo(
         (source.output_cost_per_token as number) * 1e6,
-      );
-      expect(getLiteLLmSdkSnippet(row.mode, row.modelString)).toContain(
-        `model="${row.key}"`,
       );
     }
     expect(

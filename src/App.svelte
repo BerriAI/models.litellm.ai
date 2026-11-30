@@ -23,10 +23,6 @@
     imageModeInputSortValue,
     imageModeOutputSortValue,
     getImagePricingExtraRows,
-    getLiteLLmSdkSnippet,
-    getLiteLLmSdkSnippetHtml,
-    getLiteLLmProxyCurlSnippet,
-    getLiteLLmProxyCurlSnippetHtml,
     displayChatInputCost,
     displayChatOutputCost,
     displayChatCacheRead,
@@ -36,6 +32,7 @@
     chatSortCacheRead,
     chatSortCacheWrite,
   } from "./modelPresentation";
+  import { getLiteLLmSdkSnippet, getLiteLLmProxyCurlSnippet, getModelUsage, highlightSnippet } from "./modelUsage";
   import { getVoiceUsage, getVoiceWebSocketSnippet } from "./voiceUsage";
   import {
     EMPTY_MODELS_DEV_INDEX,
@@ -932,6 +929,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
             </tr>
             {#if expandedRows.has(name)}
               {@const voice = getVoiceUsage(item)}
+              {@const usage = getModelUsage(item)}
               <tr
                 class="expanded-content"
                 aria-rowindex={rowNumber + 1}
@@ -1062,7 +1060,10 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                           <p class="voice-code-note">Connect to <code>{voice.endpoint}</code> over WebSocket.</p>
                         {/if}
                       </div>
-                    {:else}
+                    {:else if usage.example}
+                    {@const model = getDisplayModelName(name, litellm_provider)}
+                    {@const sdk = getLiteLLmSdkSnippet(usage.example, model)}
+                    {@const curl = getLiteLLmProxyCurlSnippet(usage.endpoint, usage.example, model)}
                     <!-- Code snippet with tabs -->
                     <div class="detail-code-section">
                       <div class="code-header-row">
@@ -1079,21 +1080,28 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                           >AI Gateway (Proxy)</button>
                         </div>
                         {#if !codeTabStates[name] || codeTabStates[name] === "sdk"}
-                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(getLiteLLmSdkSnippet(mode, getDisplayModelName(name, litellm_provider)), "sdk_snippet", name)}>
-                            {copiedModel.includes("from litellm") ? "Copied!" : "Copy"}
+                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(sdk, "sdk_snippet", name)}>
+                            {copiedModel === sdk ? "Copied!" : "Copy"}
                           </button>
                         {:else}
-                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(getLiteLLmProxyCurlSnippet(mode, getDisplayModelName(name, litellm_provider)), "proxy_snippet", name)}>
-                            {copiedModel.includes("curl") ? "Copied!" : "Copy"}
+                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(curl, "proxy_snippet", name)}>
+                            {copiedModel === curl ? "Copied!" : "Copy"}
                           </button>
                         {/if}
                       </div>
                       {#if !codeTabStates[name] || codeTabStates[name] === "sdk"}
-                        <pre class="code-snippet"><code>{@html getLiteLLmSdkSnippetHtml(mode, getDisplayModelName(name, litellm_provider))}</code></pre>
+                        <pre class="code-snippet"><code>{@html highlightSnippet(sdk, "python")}</code></pre>
                       {:else}
-                        <pre class="code-snippet"><code>{@html getLiteLLmProxyCurlSnippetHtml(mode, getDisplayModelName(name, litellm_provider))}</code></pre>
+                        <pre class="code-snippet"><code>{#if usage.endpoint === "/v1/chat/completions"}<span class="code-comment"># Start proxy: litellm --model {model}</span>{"\n\n"}{/if}{@html highlightSnippet(curl, "curl")}</code></pre>
                       {/if}
                     </div>
+                    {:else}
+                      <div class="detail-code-section">
+                        <div class="code-header-row voice-code-header">
+                          {#if usage.endpoint}<code>{usage.endpoint}</code>{/if}
+                          <a href={usage.guide} target="_blank" rel="noopener noreferrer" on:click|stopPropagation>API documentation</a>
+                        </div>
+                      </div>
                     {/if}
 
                     <!-- Actions -->
@@ -2027,10 +2035,6 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .code-snippet :global(.code-str) {
     color: var(--code-string);
   }
-  .code-snippet :global(.code-comment) {
-    color: var(--muted-color);
-  }
-
   .detail-actions {
     display: flex;
     gap: 1rem;

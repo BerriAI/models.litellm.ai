@@ -3,7 +3,7 @@
  * and for `Accept: text/markdown`). Unlike most catalogs' agent views, it
  * carries the prices, context window, providers and FAQ.
  */
-import { getLiteLLmSdkSnippet } from "../../src/modelPresentation";
+import { getLiteLLmSdkSnippet } from "../../src/modelUsage";
 import type { PageCopy } from "./copy";
 import { int, longDate, tokensShort, unescapeHtml, usd } from "./format";
 import type { ModelView } from "./model-view";
@@ -69,8 +69,20 @@ export function modelMarkdown(
     lines.push("");
   }
 
-  if (h) {
-    lines.push("## Use it with LiteLLM", "", "```python", getLiteLLmSdkSnippet(h.mode, h.modelString), "```", "");
+  lines.push("## Use it with LiteLLM", "");
+  if (copy.voice) {
+    const { endpoint, guide } = copy.voice;
+    if (endpoint) lines.push(`Connect over WebSocket to \`${endpoint}\`.`, "");
+    lines.push(`[Voice setup guide](${guide})`, "");
+  } else {
+    const { endpoint, example, guide } = copy.usage;
+    if (example) {
+      lines.push("```python", getLiteLLmSdkSnippet(example, (h ?? v.rows[0]).modelString), "```", "");
+      lines.push(`Proxy endpoint \`POST ${endpoint}\`.`, "");
+    } else if (endpoint) {
+      lines.push(`Endpoint \`${endpoint}\`.`, "");
+    }
+    lines.push(`[LiteLLM API documentation](${guide})`, "");
   }
   if (h && leadsWithTokens(h.mode, h.prices, h.metric) && h.prices.input !== undefined && h.prices.output !== undefined && !v.free) {
     const d = CALC_DEFAULTS;
