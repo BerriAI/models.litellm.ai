@@ -42,6 +42,7 @@
     formatReleaseMonth,
     type ModelsDevIndex,
   } from "./modelMeta";
+  import { catalogRegions, modelRegions, type RegionKey } from "./modelRegions";
   import { tokenLimitValue, type CatalogMatches, type ModelFilters } from "./modelSearch";
   import { createModelSearcher, type ModelSearcher, type SearchReply } from "./backgroundSearch";
   import SearchWorker from "./searchWorker?worker";
@@ -85,6 +86,8 @@
   let output: NonNullable<ModelFilters["output"]> = "";
   let inputs: NonNullable<ModelFilters["inputs"]> = [];
   let capabilities: string[] = [];
+  let regions: RegionKey[] = [];
+  let regionOptions: ReturnType<typeof catalogRegions> = [];
   let filtersOpen = false;
   let capabilityOptions: ReturnType<typeof catalogCapabilities> = [];
   $: extraCapabilityCount = capabilityOptions.slice(8).filter(({ key }) => capabilities.includes(key)).length;
@@ -169,9 +172,11 @@
       const items: Item[] = rawItems.map((item) => ({
         ...item,
         ...deriveModelMeta(item.name, metadata),
+        regions: modelRegions(item),
       }));
       providers = [...new Set(items.map((item) => item.litellm_provider).filter((provider): provider is string => typeof provider === "string" && !!provider))].sort();
       capabilityOptions = catalogCapabilities(items);
+      regionOptions = catalogRegions(items);
       searcher = createModelSearcher(
         items,
         (message) => searchWorker?.postMessage(message),
@@ -234,6 +239,7 @@
     output = "";
     inputs = [];
     capabilities = [];
+    regions = [];
   }
 
   function requestModel() {
@@ -409,6 +415,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
         output,
         inputs,
         capabilities,
+        regions,
       },
     };
     analyticsRevision = queryAnalytics.begin();
@@ -659,6 +666,10 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
             {#each inputOptions as input}<label class="sidebar-check"><input type="checkbox" bind:group={inputs} value={input} /><span>{input === "file" ? "File / PDF" : input[0].toUpperCase() + input.slice(1)}</span></label>{/each}
           </section>
           <section class="filter-block"><h2>Provider</h2><ProviderDropdown bind:selectedProvider {providers} /></section>
+          {#if regionOptions.length}<section class="filter-block"><h2>Hosting region</h2><span class="filter-help">Hosted in any selected region</span>
+            {#each regionOptions as region}<label class="sidebar-check"><input type="checkbox" bind:group={regions} value={region.key} /><span>{region.label}</span></label>{/each}
+            <span class="filter-help region-note">Only listings whose region LiteLLM reports, such as Bedrock, Azure, and Vertex AI regional deployments.</span>
+          </section>{/if}
           <section class="filter-block"><h2>Context</h2>    <div class="filters-row">
       <div class="filter-group">
         <label for="maxInputTokens">Min Input Tokens</label>
@@ -750,7 +761,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
       <div class="results-meta">
         <span class="results-count" aria-live="polite">{searching ? "Searching…" : results.length.toLocaleString() + (results.length === 1 ? " model" : " models")}</span>
         <div class="results-meta-right">
-          {#if query || selectedProvider || maxInputTokens != null || maxOutputTokens != null || freeOnly || output || inputs.length || capabilities.length}
+          {#if query || selectedProvider || maxInputTokens != null || maxOutputTokens != null || freeOnly || output || inputs.length || capabilities.length || regions.length}
             <button class="clear-filters" on:click={() => { query = ""; clearFilters(); }}>
               Clear all filters
             </button>
@@ -1204,6 +1215,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .filter-block h2 { font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 600; margin: 0 0 12px; }
   .filter-help { display: block; color: var(--muted-color); font-size: 11px; line-height: 1.5; margin-bottom: 10px; }
   .sidebar-check { display: flex; align-items: center; gap: 10px; margin: 11px 0; font-size: 12px; cursor: pointer; }
+  .region-note { margin: 12px 0 0; }
   .sidebar-check input { accent-color: var(--text-color); width: 14px; height: 14px; flex-shrink: 0; }
   .more-capabilities summary { cursor: pointer; font-size: 12px; color: var(--muted-color); margin-top: 14px; }
   .more-capabilities > div { max-height: 280px; overflow-y: auto; scrollbar-gutter: stable; }

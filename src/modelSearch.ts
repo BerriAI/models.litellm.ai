@@ -1,4 +1,5 @@
 import Fuse from "fuse.js";
+import { modelRegions, type RegionKey } from "./modelRegions";
 import { hasZeroListedPrice, searchIntent } from "./searchIntent";
 
 export type SearchableModel = {
@@ -9,6 +10,7 @@ export type SearchableModel = {
   max_input_tokens?: unknown;
   max_output_tokens?: unknown;
   zeroPriced?: boolean;
+  regions?: RegionKey[];
   [key: string]: unknown;
 };
 
@@ -21,6 +23,8 @@ export type ModelFilters = {
   inputs?: ("text" | "image" | "file" | "audio" | "video")[];
   toolsOnly?: boolean;
   capabilities?: string[];
+  /** Hosted in any of these regions. */
+  regions?: RegionKey[];
 };
 
 export function supportsOutput(
@@ -152,7 +156,11 @@ export function passesFilters(
       filters.inputs.every((input) => supportsInput(item, input))) &&
     (!filters.toolsOnly || item.supports_function_calling === true) &&
     (!filters.capabilities?.length || filters.capabilities.every((key) =>
-      key.startsWith("supports_") && (item[key] === true || item[key] === 1)))
+      key.startsWith("supports_") && (item[key] === true || item[key] === 1))) &&
+    (!filters.regions?.length ||
+      (item.regions ?? modelRegions(item)).some((region) =>
+        filters.regions!.includes(region),
+      ))
   );
 }
 
@@ -172,6 +180,7 @@ function filtersKey(filters: ModelFilters): string {
     [...(filters.inputs ?? [])].sort(),
     !!filters.toolsOnly,
     [...(filters.capabilities ?? [])].sort(),
+    [...(filters.regions ?? [])].sort(),
   ]);
 }
 
@@ -307,7 +316,8 @@ export function searchCatalog<T extends SearchableModel>(
     !!filters.freeOnly ||
     !!filters.output ||
     !!filters.inputs?.length ||
-    !!filters.toolsOnly;
+    !!filters.toolsOnly ||
+    !!filters.regions?.length;
   const total = hasFilters
     ? searchModels(index, query, NO_FILTERS).length
     : items.length;
