@@ -107,6 +107,30 @@ describe("price range prose", () => {
     expect(rangeMismatch(html)).toBeNull();
   });
 
+  test("a transcription page with per-second and per-minute columns agrees with its per-minute range", () => {
+    const stt = (provider: string, input: number, output: number) => ({
+      litellm_provider: provider,
+      mode: "audio_transcription",
+      input_cost_per_second: input,
+      output_cost_per_second: output,
+    });
+    const whisper: CostMap = {
+      "deepgram/whisper": stt("deepgram", 0.0001, 0),
+      "azure/whisper": stt("azure", 0.0001, 0.0001),
+      "zoom_ai/whisper": stt("zoom_ai", 0.00009667, 0),
+    };
+    const v = view(whisper, "whisper");
+    const copy = pageCopy(v, "2026-10-20");
+    expect(copy.answer).toContain("ranges from $0.0058 to $0.006");
+    const body = modelBody(v, copy, ctx);
+    expect(body).toContain("Per second");
+    expect(body).toContain("Per minute");
+    expect(rangeMismatch(`<p>${copy.answer}</p>${body}`)).toBeNull();
+    expect(
+      rangeMismatch(`<p>${copy.answer.replace("$0.0058", "$0.0041")}</p>${body}`),
+    ).toMatch(/prose says \$0\.0041 to \$0\.006, table shows \$0 to \$0\.0001 or \$0\.0058 to \$0\.006/);
+  });
+
   test("the check fails when prose and table disagree", () => {
     const v = view(costMap, "claude-opus-5-5");
     const copy = pageCopy(v, "2026-10-20");

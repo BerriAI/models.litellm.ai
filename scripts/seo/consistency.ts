@@ -29,27 +29,36 @@ export function rangeMismatch(html: string): string | null {
   const labels = [...head.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) =>
     strip(m[1]),
   );
-  const col = said[1]
-    ? labels.indexOf("Input")
-    : labels.findIndex((l) => OTHER_PRICE_COLS.includes(l));
-  if (col < 0)
+  // The sentence names no unit, and a page can carry two of these columns
+  // (transcription rows show both Per second and Per minute), so it agrees
+  // with the table when any one of them holds the quoted range.
+  const cols = said[1]
+    ? [labels.indexOf("Input")]
+    : labels.flatMap((l, i) => (OTHER_PRICE_COLS.includes(l) ? [i] : []));
+  if (!cols.length || cols[0] < 0)
     return "quotes a price range but the table has no matching price column";
-  const values: number[] = [];
-  for (const body of section.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)) {
-    for (const row of body[1].matchAll(/<tr([^>]*)>([\s\S]*?)<\/tr>/g)) {
-      if (row[1].includes("data-fine-tuned")) continue;
-      if (row[2].includes('class="flag"')) continue; // outliers are marked and kept out of the range
-      const cell = [...row[2].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)][col];
-      const text = cell ? strip(cell[1]) : "";
-      if (text.startsWith("$")) values.push(money(text));
-    }
-  }
-  if (!values.length)
-    return "quotes a price range but the table has no prices in that column";
-  const min = Math.min(...values);
-  const max = Math.max(...values);
   const close = (a: number, b: number) =>
     Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 0.005);
-  if (close(money(said[2]), min) && close(money(said[3]), max)) return null;
-  return `prose says ${said[2]} to ${said[3]}, table shows $${min} to $${max}`;
+  const ranges: { min: number; max: number }[] = [];
+  for (const col of cols) {
+    const values: number[] = [];
+    for (const body of section.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)) {
+      for (const row of body[1].matchAll(/<tr([^>]*)>([\s\S]*?)<\/tr>/g)) {
+        if (row[1].includes("data-fine-tuned")) continue;
+        if (row[2].includes('class="flag"')) continue; // outliers are marked and kept out of the range
+        const cell = [...row[2].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)][col];
+        const text = cell ? strip(cell[1]) : "";
+        if (text.startsWith("$")) values.push(money(text));
+      }
+    }
+    if (!values.length) continue;
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    if (close(money(said[2]), min) && close(money(said[3]), max)) return null;
+    ranges.push({ min, max });
+  }
+  if (!ranges.length)
+    return "quotes a price range but the table has no prices in that column";
+  const shown = ranges.map((r) => `$${r.min} to $${r.max}`).join(" or ");
+  return `prose says ${said[2]} to ${said[3]}, table shows ${shown}`;
 }
