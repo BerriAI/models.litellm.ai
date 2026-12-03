@@ -22,6 +22,7 @@
     scopedModel,
   } from "./changelogPresentation";
   import { getProviderDisplayName } from "./providers";
+  import { REGION_OPTIONS } from "./modelRegions";
   import { loadCatalogData } from "./catalogData";
   let updates: CatalogUpdate[] = [];
   let providerNames: Record<string, string> = {};
@@ -39,6 +40,8 @@
   let kinds: string[] = [];
   /** Government clouds the feed is narrowed to (`?cloud=`). */
   let clouds: string[] = [];
+  /** Hosting regions the feed is narrowed to (`?region=`). */
+  let regions: string[] = [];
   /** Providers followed whole (`?all=`). */
   let whole: string[] = [];
   /** `provider:model` entries followed on one provider (`?models=`). */
@@ -100,12 +103,14 @@
       preset.kinds.length ||
       preset.providers.length ||
       preset.clouds.length ||
+      preset.regions.length ||
       preset.all.length ||
       preset.models.length ||
       preset.digest
     ) {
       kinds = preset.kinds;
       clouds = preset.clouds;
+      regions = preset.regions;
       digest = preset.digest;
       const models = [
         ...new Set(
@@ -230,6 +235,15 @@
       : [...clouds, id];
     track("Changelog Feed Builder Changed", { field: "cloud", value: clouds });
   }
+  function toggleRegion(key: string) {
+    regions = regions.includes(key)
+      ? regions.filter((r) => r !== key)
+      : [...regions, key];
+    track("Changelog Feed Builder Changed", {
+      field: "region",
+      value: regions,
+    });
+  }
   function toggleWhole(id: string) {
     if (whole.includes(id)) whole = whole.filter((p) => p !== id);
     else {
@@ -315,13 +329,14 @@
     kinds,
     providers: [],
     clouds,
+    regions,
     all: whole,
     models: [...scoped, ...everywhere],
     digest,
   };
   $: url = feedUrl(filter);
   $: slackCommand = `/feed subscribe ${url}`;
-  $: narrowed = following.length + clouds.length > 0;
+  $: narrowed = following.length + clouds.length + regions.length > 0;
   $: posts = narrowed ? filterChangelogItems(items, filter).length : 0;
   async function copy(what: "url" | "slack") {
     copyError = "";
@@ -338,6 +353,7 @@
       digest,
       kind: kinds,
       cloud: clouds,
+      region: regions,
       providers: whole,
       models: scoped.length + everywhere.length,
     });
@@ -406,6 +422,22 @@
               on:change={() => toggleCloud(cloud.id)}
             />
             {cloud.label}</label
+          >{/each}
+      </fieldset>
+      <fieldset class="clouds regions">
+        <legend
+          >Hosting region <span
+            >(listings hosted in any ticked region; none means every region)</span
+          ></legend
+        >
+        {#each REGION_OPTIONS as region}<label class="check"
+            ><input
+              type="checkbox"
+              value={region.key}
+              checked={regions.includes(region.key)}
+              on:change={() => toggleRegion(region.key)}
+            />
+            {region.label}</label
           >{/each}
       </fieldset>
       <fieldset class="providers">

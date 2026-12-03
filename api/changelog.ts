@@ -1,7 +1,8 @@
 /**
  * Serves /changelog.xml (rewritten here in vercel.json) from the build's
- * /changelog.json, filtered by ?kind=, ?cloud=, ?all=, ?providers= and
- * ?models=. ?cloud=bedrock-gov,azure-gov keeps only GovCloud listings. ?all=
+ * /changelog.json, filtered by ?kind=, ?cloud=, ?region=, ?all=, ?providers= and
+ * ?models=. ?cloud=bedrock-gov,azure-gov keeps only GovCloud listings and
+ * ?region=us,eu only listings hosted in one of those regions. ?all=
  * names providers followed whole and ?models= models followed everywhere or,
  * as provider:model, on one provider; an item posts when any of those holds.
  * A function rather than a static file because the CDN caches static files by

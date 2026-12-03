@@ -55,7 +55,7 @@ export function trackPageView(page: string) {
   }
 }
 // Track search
-export function trackSearch(query: string, provider?: string, resultsCount?: number, filters?: { minInputTokens: number | null; minOutputTokens: number | null; freeOnly?: boolean; hiddenCount?: number; output?: string; inputs?: string[]; toolsOnly?: boolean; capabilities?: string[] }) {
+export function trackSearch(query: string, provider?: string, resultsCount?: number, filters?: { minInputTokens: number | null; minOutputTokens: number | null; freeOnly?: boolean; hiddenCount?: number; output?: string; inputs?: string[]; toolsOnly?: boolean; capabilities?: string[]; regions?: string[] }) {
   if (MIXPANEL_TOKEN) {
     mixpanel.track('Search', {
       query: query,
@@ -70,6 +70,7 @@ export function trackSearch(query: string, provider?: string, resultsCount?: num
         input_modalities: filters.inputs ?? [],
         tools_only: !!filters.toolsOnly || !!filters.capabilities?.includes("supports_function_calling"),
         capabilities: filters.capabilities ?? [],
+        regions: filters.regions ?? [],
       } : {}),
       timestamp: new Date().toISOString()
     });

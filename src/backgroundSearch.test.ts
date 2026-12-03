@@ -110,6 +110,24 @@ it("keeps dynamically discovered capabilities in worker searches and invalidates
   expect(shown).toEqual([["orbit-alpha", "orbit-beta"], ["orbit-alpha"], ["orbit-alpha", "orbit-beta"]]);
 });
 
+it("applies the region filter in worker searches", () => {
+  const entries = [
+    { name: "bedrock/eu-west-1/vendor.orbit", display_name: "Orbit", litellm_provider: "bedrock" },
+    { name: "vendor/orbit", display_name: "Orbit", litellm_provider: "vendor", supported_regions: ["us-central1"] },
+  ];
+  const handle = createSearchHandler();
+  const outbox: SearchMessage[] = [];
+  const shown: string[][] = [];
+  const searcher = createModelSearcher(entries, (message) => outbox.push(message),
+    (matches) => shown.push(matches.items.map((item) => item.name)));
+  handle(outbox.shift()!);
+  for (const regions of [["eu" as const], ["us" as const]]) {
+    searcher.search("orbit", { ...noFilters, regions });
+    searcher.receive(handle(outbox.shift()!)!);
+  }
+  expect(shown).toEqual([["bedrock/eu-west-1/vendor.orbit"], ["vendor/orbit"]]);
+});
+
 const names = (items: readonly SearchableModel[]) =>
   items.map((item) => item.name);
 

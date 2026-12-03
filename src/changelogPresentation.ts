@@ -7,6 +7,7 @@ import {
   type FieldChange,
 } from "./discoveryChangelog.js";
 import { humanizeModelId } from "./modelMeta.js";
+import { modelRegions } from "./modelRegions.js";
 import { getProviderDisplayName } from "./providerNames.js";
 
 export interface ChangelogItem extends CatalogUpdate {
@@ -385,6 +386,8 @@ export interface FeedFilter {
   providers: string[];
   /** Government clouds (`GOV_CLOUDS` ids): only their listings, ANDed with the rest. */
   clouds: string[];
+  /** Hosting regions (`REGION_OPTIONS` keys): only listings hosted in any of them, ANDed with the rest. */
+  regions: string[];
   /** Providers followed whole: every item on them posts. */
   all: string[];
   /**
@@ -416,6 +419,7 @@ export const feedFilter = (params: URLSearchParams): FeedFilter => ({
   kinds: list(params.get("kind")),
   providers: list(params.get("providers")),
   clouds: list(params.get("cloud")),
+  regions: list(params.get("region")),
   all: list(params.get("all")),
   models: list(params.get("models")),
   digest: digestOf(params.get("digest")),
@@ -424,6 +428,7 @@ export const EMPTY_FILTER: FeedFilter = {
   kinds: [],
   providers: [],
   clouds: [],
+  regions: [],
   all: [],
   models: [],
   digest: "",
@@ -443,6 +448,7 @@ export function feedUrl(filter: FeedFilter): string {
   const query = [
     ...part("kind", filter.kinds),
     ...part("cloud", filter.clouds),
+    ...part("region", filter.regions),
     ...part("all", filter.all),
     ...part("providers", filter.providers),
     ...part("models", filter.models),
@@ -600,11 +606,19 @@ export function filterChangelogItems(
       (filter.providers.length && !filter.providers.includes(item.provider))
     )
       return [];
-    const inCloud = filter.clouds.length
+    const inGovCloud = filter.clouds.length
       ? item.entries.filter((entry) =>
           filter.clouds.includes(govCloud(item.provider, entry.modelId) ?? ""),
         )
       : item.entries;
+    const inCloud = filter.regions.length
+      ? inGovCloud.filter((entry) =>
+          modelRegions({
+            name: entry.modelId,
+            litellm_provider: item.provider,
+          }).some((region) => filter.regions.includes(region)),
+        )
+      : inGovCloud;
     // A new provider narrowed to the models a reader follows reads as those
     // models being added, not as the whole provider arriving.
     const narrowed = (

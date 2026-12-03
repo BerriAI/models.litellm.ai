@@ -6,7 +6,7 @@
  * rewrites, which is why neither can be a rewrite rule.
  * It also reports feed, markdown and llms.txt fetches to Mixpanel, since
  * feed readers and agents never run the page script.
- * A /changelog.xml fetch also reports the ?kind=, ?cloud=, ?all=, ?providers=, ?models= and ?digest= it asked for.
+ * A /changelog.xml fetch also reports the ?kind=, ?cloud=, ?region=, ?all=, ?providers=, ?models= and ?digest= it asked for.
  */
 import { feedFilter } from "./src/changelogPresentation";
 import { DEPRECATION_FEED_PATH, deprecationDays } from "./src/deprecations";
@@ -129,6 +129,7 @@ export default function middleware(
     report(request, context, fetched, page.pathname, "url", {
       ...(filter.kinds.length ? { kind: filter.kinds } : {}),
       ...(filter.clouds.length ? { cloud: filter.clouds } : {}),
+      ...(filter.regions.length ? { region: filter.regions } : {}),
       ...(filter.all.length ? { all: filter.all } : {}),
       ...(filter.providers.length ? { providers: filter.providers } : {}),
       ...(filter.models.length ? { models: filter.models } : {}),

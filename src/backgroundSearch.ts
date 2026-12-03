@@ -1,3 +1,4 @@
+import { modelRegions } from "./modelRegions";
 import { hasZeroListedPrice } from "./searchIntent";
 
 import {
@@ -42,6 +43,7 @@ const positioned = (
   supported_output_modalities: item.supported_output_modalities,
   ...Object.fromEntries(Object.entries(item).filter(([key]) => key.startsWith("supports_"))),
   zeroPriced: item.zeroPriced ?? hasZeroListedPrice(item),
+  regions: item.regions ?? modelRegions(item),
   position,
 });
 

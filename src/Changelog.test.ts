@@ -300,6 +300,7 @@ describe("Changelog page", () => {
       digest: "1h",
       kind: [],
       cloud: [],
+      region: [],
       providers: ["azure"],
       models: 0,
     });
@@ -483,6 +484,36 @@ describe("Changelog page", () => {
     });
     cloudBox("azure-gov").click();
     cloudBox("bedrock-gov").click();
+    await tick();
+    expect(feedUrl()).toBe("https://models.litellm.ai/changelog.xml");
+  });
+  it("narrows the feed to the hosting regions ticked and reopens from a ?region= link", async () => {
+    window.history.replaceState({}, "", "/changelog?region=eu");
+    component = new Changelog({ target: document.body });
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("GPT-6 Rosalind"),
+    );
+    const feedUrl = () => document.querySelector(".output code")!.textContent;
+    const regionBox = (key: string) =>
+      document.querySelector<HTMLInputElement>(
+        `.regions input[value="${key}"]`,
+      )!;
+    expect(document.querySelector<HTMLDetailsElement>(".subscribe")!.open).toBe(
+      true,
+    );
+    expect(regionBox("eu").checked).toBe(true);
+    expect(regionBox("us").checked).toBe(false);
+    regionBox("us").click();
+    await tick();
+    expect(feedUrl()).toBe(
+      "https://models.litellm.ai/changelog.xml?region=eu,us",
+    );
+    expect(track).toHaveBeenCalledWith("Changelog Feed Builder Changed", {
+      field: "region",
+      value: ["eu", "us"],
+    });
+    regionBox("eu").click();
+    regionBox("us").click();
     await tick();
     expect(feedUrl()).toBe("https://models.litellm.ai/changelog.xml");
   });
