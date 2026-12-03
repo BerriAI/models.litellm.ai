@@ -180,4 +180,49 @@ describe("/changelog.xml function", () => {
     expect(body).not.toContain("us-west-2");
     expect(items(await (await feed("?cloud=nowhere")).text())).toEqual([]);
   });
+  it("keeps only the listings hosted in a ?region= named, combined with the other filters", async () => {
+    const mixed = update("price", "bedrock", "bedrock/eu-west-1/region-claude");
+    mixed.entries.push({
+      ...mixed.entries[0],
+      modelId: "bedrock/us-west-2/region-claude",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          ...data,
+          updates: [
+            ...data.updates,
+            mixed,
+            update("price", "bedrock_converse", "eu.region-nova"),
+            update("deprecation", "azure", "azure/eu/region-o3"),
+            update("price", "bedrock", "bedrock/us-gov-west-1/region-gov"),
+            update("price", "openai", "region-unknown"),
+          ],
+        }),
+      ),
+    );
+    const ids = async (query: string) =>
+      items(await (await feed(query)).text()).flatMap((i) =>
+        i.body.split("\n").filter((line) => line.includes("region-")),
+      );
+    expect(await ids("?region=eu")).toEqual([
+      "bedrock/eu-west-1/region-claude",
+      "eu.region-nova",
+      "azure/eu/region-o3",
+    ]);
+    expect(await ids("?region=us")).toEqual([
+      "bedrock/us-west-2/region-claude",
+    ]);
+    expect(await ids("?region=us,us-gov")).toEqual([
+      "bedrock/us-west-2/region-claude",
+      "bedrock/us-gov-west-1/region-gov",
+    ]);
+    expect(await ids("?region=eu&kind=deprecation")).toEqual([
+      "azure/eu/region-o3",
+    ]);
+    expect(await ids("?region=eu&all=azure")).toEqual(["azure/eu/region-o3"]);
+    expect(await ids("?region=eu&cloud=bedrock-gov")).toEqual([]);
+    expect(items(await (await feed("?region=nowhere")).text())).toEqual([]);
+  });
 });
