@@ -112,6 +112,28 @@ describe("Models page search", () => {
     expect(document.querySelector(".hf-header-search input")).not.toBeNull();
   });
 
+  it("drops a stale shared comparison before searching with a replacement model", async () => {
+    app = new Main({ target: document.body });
+    const pick = () => document.querySelector<HTMLInputElement>('input[aria-label="Compare Kimi K2"]')!;
+    await vi.waitFor(() => expect(pick()).not.toBeNull());
+    pick().click();
+    await vi.waitFor(() => expect(document.querySelectorAll(".compare-chip")).toHaveLength(1));
+
+    window.history.replaceState({}, "", "/?compare=retired-a,retired-b");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => expect(document.querySelector(".compare-chip")).toBeNull());
+    pick().click();
+
+    const header = document.querySelector<HTMLInputElement>(".hf-header-search input")!;
+    header.value = "kimi";
+    header.dispatchEvent(new Event("input", { bubbles: true }));
+    header.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => {
+      expect(window.location.search).toBe("?q=kimi");
+      expect(pick().checked).toBe(true);
+    });
+  });
+
   it("should replace the initial skeleton with catalog rows when synchronous results settle", async () => {
     app = new App({ target: document.body, props: { compact: true } });
     await vi.waitFor(() => {

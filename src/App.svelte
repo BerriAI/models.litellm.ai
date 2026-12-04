@@ -149,6 +149,7 @@
       compareNames = catalogItems.size ? sharedNames.filter((name) => catalogItems.has(name)) : sharedNames;
     }
     const openFromLink = sharedNames.length > 0 && compareNames.length >= COMPARE_MIN;
+    if (urlParams.has(COMPARE_PARAM) && !openFromLink) setCompareUrl(null);
     if (openFromLink && !compareOpen) track("Compare Opened", { models: compareNames, count: compareNames.length, source: "link" });
     compareOpen = openFromLink;
   }
