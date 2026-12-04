@@ -16,6 +16,7 @@
     trackTabChange,
   } from "./analytics";
   import { PAGE_TITLES } from "./pageTitles";
+  import { COMPARE_PARAM } from "./modelCompare";
   import { sanitizeSearchQuery } from "./searchQuery";
 
   type Tab =
@@ -37,6 +38,7 @@
     new URLSearchParams(window.location.search).get("q"),
   );
   let modelSearchQuery = searchQuery;
+  let catalog: App | null = null;
   let pageRevision = 0;
   let pageKey = `${activeTab}:${window.location.search}:0`;
   let theme: Theme = "light";
@@ -91,10 +93,12 @@
     return "models";
   }
 
-  function updatePage(tab: Tab) {
+  function updatePage(tab: Tab, preserveSelection = false) {
+    if (!(preserveSelection && activeTab === "models" && tab === "models" && catalog?.restoreComparison())) {
+      pageRevision += 1;
+      pageKey = `${tab}:${window.location.search}:${pageRevision}`;
+    }
     activeTab = tab;
-    pageRevision += 1;
-    pageKey = `${tab}:${window.location.search}:${pageRevision}`;
     searchQuery = sanitizeSearchQuery(
       new URLSearchParams(window.location.search).get("q"),
     );
@@ -103,10 +107,12 @@
     moreMenuOpen = false;
   }
 
-  function selectTab(tab: Tab, query = "") {
+  function selectTab(tab: Tab, query = "", preserveSelection = false) {
     const params = new URLSearchParams();
     const cleanQuery = sanitizeSearchQuery(query);
     if (tab === "models" && cleanQuery) params.set("q", cleanQuery);
+    const sharedComparison = new URLSearchParams(window.location.search).get(COMPARE_PARAM);
+    if (preserveSelection && sharedComparison) params.set(COMPARE_PARAM, sharedComparison);
     const suffix = params.size ? `?${params}` : "";
     const destination = `${tabPaths[tab]}${suffix}`;
     if (
@@ -114,7 +120,7 @@
     ) {
       window.history.pushState({ tab }, "", destination);
     }
-    updatePage(tab);
+    updatePage(tab, preserveSelection);
     if (tab === "models" || tab === "providers") trackTabChange(tab);
     trackPageView(tab);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -180,7 +186,7 @@
     document.title = PAGE_TITLES[activeTab];
     trackPageView(activeTab);
     const onPopState = () => {
-      updatePage(getTabFromLocation());
+      updatePage(getTabFromLocation(), true);
       trackPageView(activeTab);
     };
     window.addEventListener("popstate", onPopState);
@@ -231,7 +237,7 @@
           class="hf-header-search"
           action="/search"
           role="search"
-          on:submit|preventDefault={() => selectTab("models", searchQuery)}
+          on:submit|preventDefault={() => selectTab("models", searchQuery, activeTab === "models")}
         >
           <svg
             width="15"
@@ -370,7 +376,7 @@
       {:else if activeTab === "benchmarks"}
         <Benchmarks />
       {:else if activeTab === "models"}
-        <App compact {aiOpen} on:querychange={handleQueryChange} on:askai={openAI} />
+        <App compact {aiOpen} bind:this={catalog} on:querychange={handleQueryChange} on:askai={openAI} />
       {:else if activeTab === "providers"}
         <Providers />
       {:else if activeTab === "cookbook"}
