@@ -354,6 +354,40 @@ describe("copy", () => {
     expect(copy.answer).toContain("cache reads at $0.028 and cache writes at $0 per 1M tokens");
   });
 
+  test("an embedding priced per query leads with that price, not its $0 output tokens", () => {
+    const groups = groupCostMap({
+      "twelvelabs.marengo-embed-3-0-v1:0": {
+        litellm_provider: "bedrock",
+        mode: "embedding",
+        input_cost_per_query: 0.00007,
+        input_cost_per_video_per_second: 0.0007,
+        input_cost_per_audio_per_second: 0.00014,
+        input_cost_per_image: 0.0001,
+        output_cost_per_token: 0,
+      },
+    });
+    const view = buildModelView(groups[0], "marengo-embed-3-0", {}, {}, null);
+    expect(view.headline?.metric).toMatchObject({ unit: "per_1k_queries" });
+    const copy = pageCopy(view, "2026-10-06");
+    expect(copy.title).toContain("$0.07 per 1K Queries");
+    expect(copy.answer).toContain("$0.07 per 1K queries");
+  });
+
+  test("a token-priced embedding still leads with input tokens when it also lists a query price", () => {
+    const groups = groupCostMap({
+      "text-embedding-3-small": {
+        litellm_provider: "openai",
+        mode: "embedding",
+        input_cost_per_token: 2e-8,
+        input_cost_per_query: 0.00007,
+        output_cost_per_token: 0,
+      },
+    });
+    const view = buildModelView(groups[0], "text-embedding-3-small", {}, {}, null);
+    expect(view.headline?.metric).toMatchObject({ unit: "per_1m_tokens", value: 0.02 });
+    expect(pageCopy(view, "2026-10-06").answer).toContain("$0.02 per 1M input tokens");
+  });
+
   test("FAQ dates come from LiteLLM's own history", () => {
     const c = pageCopy(views().get("claude-opus-5-5")!, "2026-10-06");
     expect(c.faq.find((f) => f.q.startsWith("When did LiteLLM add"))?.a).toContain("on September 22, 2026");
