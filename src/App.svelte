@@ -144,8 +144,9 @@
   onMount(() => {
     const urlParams = new URLSearchParams(window.location.search);
     query = sanitizeSearchQuery(urlParams.get("q"));
-    compareNames = parseCompareParam(urlParams.get(COMPARE_PARAM));
-    compareOpen = compareNames.length >= COMPARE_MIN;
+    const sharedNames = parseCompareParam(urlParams.get(COMPARE_PARAM));
+    if (sharedNames.length) compareNames = sharedNames;
+    compareOpen = sharedNames.length >= COMPARE_MIN;
     if (compareOpen) track("Compare Opened", { models: compareNames, count: compareNames.length, source: "link" });
 
     fetch("/models/slugs.json")
@@ -314,7 +315,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   let expandedRows = new Set<string>();
 
   let catalogItems = new Map<string, Item>();
-  let compareNames: string[] = [];
+  export let compareNames: string[] = [];
   let compareOpen = false;
   $: compareModels = compareNames.flatMap((name) => catalogItems.get(name) ?? []);
   $: compareFull = compareNames.length >= COMPARE_MAX;
@@ -1755,10 +1756,10 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .compare-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--litellm-primary); cursor: pointer; }
   .compare-check input:disabled { cursor: not-allowed; }
   .compare-bar {
-    position: fixed;
-    left: 50%;
+    position: sticky;
     bottom: 16px;
-    transform: translateX(-50%);
+    width: fit-content;
+    margin: 16px auto 0;
     z-index: 40;
     display: flex;
     align-items: center;
@@ -1779,7 +1780,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .compare-button { padding: 7px 16px; border: 0; border-radius: 6px; background: var(--litellm-primary); color: #fff; font-size: 0.875rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .compare-button:disabled { opacity: 0.45; cursor: not-allowed; }
   @media (max-width: 640px) {
-    .compare-bar { left: 12px; right: 12px; bottom: 12px; transform: none; flex-wrap: wrap; }
+    .compare-bar { bottom: 12px; width: auto; margin-inline: 12px; flex-wrap: wrap; }
     .compare-chips { flex-basis: 100%; }
     .compare-hint { margin-right: auto; }
   }

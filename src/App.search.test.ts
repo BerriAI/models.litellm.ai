@@ -85,6 +85,7 @@ describe("Models page search", () => {
       }),
     );
     expect(document.activeElement).toBe(search);
+    document.querySelector<HTMLInputElement>('input[aria-label="Compare Claude Sonnet 4"]')!.click();
     search.value = "kimi";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     search.form!.dispatchEvent(
@@ -96,6 +97,11 @@ describe("Models page search", () => {
       expect(document.querySelector(".model-row")?.textContent).toContain(
         "Kimi K2",
       );
+    });
+    document.querySelector<HTMLInputElement>('input[aria-label="Compare Kimi K2"]')!.click();
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll(".compare-chip")).toHaveLength(2);
+      expect(document.querySelector<HTMLButtonElement>(".compare-button")?.disabled).toBe(false);
     });
     expect(document.querySelector(".hf-header-search input")).not.toBeNull();
   });
