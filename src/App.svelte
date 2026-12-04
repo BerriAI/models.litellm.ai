@@ -47,6 +47,8 @@
   import { createModelSearcher, type ModelSearcher, type SearchReply } from "./backgroundSearch";
   import SearchWorker from "./searchWorker?worker";
   import { longestPerColumn, rowOffsets, rowsInView } from "./rowWindow";
+  import CompareModels from "./CompareModels.svelte";
+  import { COMPARE_MAX, COMPARE_MIN, COMPARE_PARAM, parseCompareParam, toggleCompare } from "./modelCompare";
 
   export let compact = false;
   export let aiOpen = false;
@@ -142,6 +144,9 @@
   onMount(() => {
     const urlParams = new URLSearchParams(window.location.search);
     query = sanitizeSearchQuery(urlParams.get("q"));
+    compareNames = parseCompareParam(urlParams.get(COMPARE_PARAM));
+    compareOpen = compareNames.length >= COMPARE_MIN;
+    if (compareOpen) track("Compare Opened", { models: compareNames, count: compareNames.length, source: "link" });
 
     fetch("/models/slugs.json")
       .then((res) => (res.ok ? res.json() : {}))
@@ -174,6 +179,8 @@
         ...deriveModelMeta(item.name, metadata),
         regions: modelRegions(item),
       }));
+      catalogItems = new Map(items.map((item) => [item.name, item]));
+      compareNames = compareNames.filter((name) => catalogItems.has(name));
       providers = [...new Set(items.map((item) => item.litellm_provider).filter((provider): provider is string => typeof provider === "string" && !!provider))].sort();
       capabilityOptions = catalogCapabilities(items);
       regionOptions = catalogRegions(items);
@@ -305,6 +312,46 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   let loading = true;
   let loadError: string | null = null;
   let expandedRows = new Set<string>();
+
+  let catalogItems = new Map<string, Item>();
+  let compareNames: string[] = [];
+  let compareOpen = false;
+  $: compareModels = compareNames.flatMap((name) => catalogItems.get(name) ?? []);
+  $: compareFull = compareNames.length >= COMPARE_MAX;
+  $: if (compareOpen && catalogItems.size && compareModels.length < COMPARE_MIN) closeCompare();
+
+  function setCompareUrl(names: string[] | null) {
+    const url = new URL(window.location.href);
+    if (names) url.searchParams.set(COMPARE_PARAM, names.join(","));
+    else url.searchParams.delete(COMPARE_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  function toggleCompareModel(name: string, source: "row" | "bar" | "dialog") {
+    const selected = compareNames.includes(name);
+    const item = catalogItems.get(name);
+    compareNames = toggleCompare(compareNames, name);
+    track(selected ? "Compare Model Removed" : "Compare Model Added", { model: name, provider: item?.litellm_provider, mode: item?.mode, count: compareNames.length, source, query });
+    if (compareOpen) setCompareUrl(compareNames);
+  }
+
+  function openCompare() {
+    compareNames = compareModels.map((item) => item.name);
+    compareOpen = true;
+    setCompareUrl(compareNames);
+    track("Compare Opened", { models: compareNames, providers: compareModels.map((item) => item.litellm_provider), count: compareNames.length, source: "catalog", query });
+  }
+
+  function closeCompare() {
+    compareOpen = false;
+    setCompareUrl(null);
+    track("Compare Closed", { count: compareNames.length });
+  }
+
+  function clearCompare() {
+    track("Compare Cleared", { count: compareNames.length });
+    compareNames = [];
+  }
 
   /** Cost-map key -> static model page slug, written by scripts/seo/generate.ts at build time. */
   let modelPages: Record<string, string> = {};
@@ -873,6 +920,16 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
             >
               <td class="model-name">
                 <div class="model-info">
+                  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+                  <label class="compare-check" title={!compareNames.includes(name) && compareFull ? `You can compare up to ${COMPARE_MAX} models` : "Select to compare"} on:click|stopPropagation>
+                    <input
+                      type="checkbox"
+                      aria-label={`Compare ${item.display_name}`}
+                      checked={compareNames.includes(name)}
+                      disabled={!compareNames.includes(name) && compareFull}
+                      on:change={() => toggleCompareModel(name, "row")}
+                    />
+                  </label>
                   <svg class="expand-icon" class:expanded={expandedRows.has(name)} width="14" height="14" viewBox="0 0 16 16" fill="none">
                     <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
@@ -1138,6 +1195,26 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   {/if}
     </div>
   </div>
+  {#if compareNames.length > 0}
+    <div class="compare-bar" role="region" aria-label="Models selected to compare">
+      <div class="compare-chips">
+        {#each compareModels as item (item.name)}
+          <span class="compare-chip" title={item.name}>
+            <span>{item.display_name}</span>
+            <button type="button" aria-label={`Remove ${item.display_name} from comparison`} on:click={() => toggleCompareModel(item.name, "bar")}>×</button>
+          </span>
+        {/each}
+      </div>
+      <span class="compare-hint" aria-live="polite">
+        {compareModels.length < COMPARE_MIN ? `Select ${COMPARE_MIN} to ${COMPARE_MAX} models` : compareFull ? `${COMPARE_MAX} of ${COMPARE_MAX} selected` : `${compareModels.length} selected, up to ${COMPARE_MAX}`}
+      </span>
+      <button class="clear-filters" type="button" on:click={clearCompare}>Clear</button>
+      <button class="compare-button" type="button" disabled={compareModels.length < COMPARE_MIN} on:click={openCompare}>Compare</button>
+    </div>
+  {/if}
+  {#if compareOpen && compareModels.length >= COMPARE_MIN}
+    <CompareModels models={compareModels} {modelPages} on:close={closeCompare} on:remove={(event) => toggleCompareModel(event.detail.name, "dialog")} />
+  {/if}
 </main>
 
 <style>
@@ -1672,6 +1749,39 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     display: flex;
     align-items: center;
     gap: 0.625rem;
+  }
+
+  .compare-check { display: flex; align-items: center; flex-shrink: 0; padding: 6px 2px; margin: -6px 0; cursor: pointer; }
+  .compare-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--litellm-primary); cursor: pointer; }
+  .compare-check input:disabled { cursor: not-allowed; }
+  .compare-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100vw - 24px);
+    padding: 10px 12px 10px 14px;
+    border: 1px solid var(--border-color-strong);
+    border-radius: 10px;
+    background: var(--bg-color);
+    box-shadow: 0 12px 40px #0003;
+  }
+  .compare-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .compare-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--bg-tertiary); font-size: 0.8125rem; color: var(--text-color); }
+  .compare-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .compare-chip button { border: 0; background: none; color: var(--muted-color); font-size: 15px; line-height: 1; padding: 0 4px; cursor: pointer; }
+  .compare-chip button:hover { color: var(--text-color); }
+  .compare-hint { font-size: 0.8125rem; color: var(--muted-color); white-space: nowrap; }
+  .compare-button { padding: 7px 16px; border: 0; border-radius: 6px; background: var(--litellm-primary); color: #fff; font-size: 0.875rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .compare-button:disabled { opacity: 0.45; cursor: not-allowed; }
+  @media (max-width: 640px) {
+    .compare-bar { left: 12px; right: 12px; bottom: 12px; transform: none; flex-wrap: wrap; }
+    .compare-chips { flex-basis: 100%; }
+    .compare-hint { margin-right: auto; }
   }
 
   .expand-icon {
