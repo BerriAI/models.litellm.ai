@@ -1774,7 +1774,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     bottom: 16px;
     width: fit-content;
     margin: 16px auto 0;
-    z-index: 40;
+    z-index: 34;
     display: flex;
     align-items: center;
     gap: 12px;
