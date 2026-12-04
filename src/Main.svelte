@@ -38,7 +38,7 @@
     new URLSearchParams(window.location.search).get("q"),
   );
   let modelSearchQuery = searchQuery;
-  let compareNames: string[] = [];
+  let catalog: App | null = null;
   let pageRevision = 0;
   let pageKey = `${activeTab}:${window.location.search}:0`;
   let theme: Theme = "light";
@@ -94,10 +94,11 @@
   }
 
   function updatePage(tab: Tab, preserveSelection = false) {
-    if (!preserveSelection) compareNames = [];
+    if (!(preserveSelection && activeTab === "models" && tab === "models" && catalog?.restoreComparison())) {
+      pageRevision += 1;
+      pageKey = `${tab}:${window.location.search}:${pageRevision}`;
+    }
     activeTab = tab;
-    pageRevision += 1;
-    pageKey = `${tab}:${window.location.search}:${pageRevision}`;
     searchQuery = sanitizeSearchQuery(
       new URLSearchParams(window.location.search).get("q"),
     );
@@ -185,7 +186,7 @@
     document.title = PAGE_TITLES[activeTab];
     trackPageView(activeTab);
     const onPopState = () => {
-      updatePage(getTabFromLocation());
+      updatePage(getTabFromLocation(), true);
       trackPageView(activeTab);
     };
     window.addEventListener("popstate", onPopState);
@@ -375,7 +376,7 @@
       {:else if activeTab === "benchmarks"}
         <Benchmarks />
       {:else if activeTab === "models"}
-        <App compact {aiOpen} bind:compareNames on:querychange={handleQueryChange} on:askai={openAI} />
+        <App compact {aiOpen} bind:this={catalog} on:querychange={handleQueryChange} on:askai={openAI} />
       {:else if activeTab === "providers"}
         <Providers />
       {:else if activeTab === "cookbook"}

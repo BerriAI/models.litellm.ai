@@ -103,6 +103,12 @@ describe("Models page search", () => {
       expect(document.querySelectorAll(".compare-chip")).toHaveLength(2);
       expect(document.querySelector<HTMLButtonElement>(".compare-button")?.disabled).toBe(false);
     });
+    window.history.replaceState({}, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll(".model-row")).toHaveLength(2);
+      expect(document.querySelectorAll(".compare-chip")).toHaveLength(2);
+    });
     expect(document.querySelector(".hf-header-search input")).not.toBeNull();
   });
 

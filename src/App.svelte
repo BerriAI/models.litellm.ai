@@ -141,13 +141,26 @@
     return () => desktop.removeEventListener("change", resizeFilters);
   });
 
-  onMount(() => {
+  function readCatalogLocation() {
     const urlParams = new URLSearchParams(window.location.search);
     query = sanitizeSearchQuery(urlParams.get("q"));
     const sharedNames = parseCompareParam(urlParams.get(COMPARE_PARAM));
-    if (sharedNames.length) compareNames = sharedNames;
-    compareOpen = sharedNames.length >= COMPARE_MIN;
-    if (compareOpen) track("Compare Opened", { models: compareNames, count: compareNames.length, source: "link" });
+    if (sharedNames.length) {
+      compareNames = catalogItems.size ? sharedNames.filter((name) => catalogItems.has(name)) : sharedNames;
+    }
+    const openFromLink = sharedNames.length > 0 && compareNames.length >= COMPARE_MIN;
+    if (openFromLink && !compareOpen) track("Compare Opened", { models: compareNames, count: compareNames.length, source: "link" });
+    compareOpen = openFromLink;
+  }
+
+  export function restoreComparison(): boolean {
+    if (!compareNames.length) return false;
+    readCatalogLocation();
+    return true;
+  }
+
+  onMount(() => {
+    readCatalogLocation();
 
     fetch("/models/slugs.json")
       .then((res) => (res.ok ? res.json() : {}))
@@ -315,7 +328,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   let expandedRows = new Set<string>();
 
   let catalogItems = new Map<string, Item>();
-  export let compareNames: string[] = [];
+  let compareNames: string[] = [];
   let compareOpen = false;
   $: compareModels = compareNames.flatMap((name) => catalogItems.get(name) ?? []);
   $: compareFull = compareNames.length >= COMPARE_MAX;
