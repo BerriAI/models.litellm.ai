@@ -73,6 +73,7 @@ const pages: [string, string][] = [
     "new-models.html",
     "deprecated-models.html",
     "calculator.html",
+    ...(existsSync(path.join(OUT, "showdowns.html")) ? ["showdowns.html"] : []),
   ].map((rel): [string, string] => [rel, `/${rel.replace(/\.html$/, "")}`]),
   ...APP_PAGES,
 ];
