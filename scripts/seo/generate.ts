@@ -27,6 +27,8 @@ import { llmsTxt, robotsTxt, rssFeed, sitemapIndex, urlset, type SitemapEntry } 
 import { escapeHtml as esc, int, longDate, monthYear, shortDate, tokensShort, usd, usdShort } from "./format";
 import { assignSlugs, catalogSlugs, groupCostMap, type CostMap, type Overrides } from "./group";
 import { calculatorBody, type CalcModel } from "./html";
+import { showdownBody, SHOWDOWN_PAGE_JS } from "./showdowns";
+import { SHOWDOWNS, showdownPath } from "../../src/showdowns";
 import { CALC_JS, CALCULATOR_PAGE_JS, onCalculator } from "./calculator";
 import { newModelsHubBody, newModelsMonthBody, rankingBody, rankingHubBody, type NewModelRow, type RankRow } from "./html";
 import { buildRankings, indexableRanking, rankingAnswer, rankingPath, rankingTitle, type Ranking } from "./rankings";
@@ -732,6 +734,26 @@ ${cheapestOnProvider(h.name, list)}
     );
   }
 
+  // One page per model showdown; /benchmarks lists them.
+  for (const s of SHOWDOWNS) {
+    const title = `${s.title}: Model Showdown, ${longDate(s.date)} | LiteLLM`;
+    const description = s.summary.length > 165 ? `${s.summary.slice(0, 162)}...` : s.summary;
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Benchmarks", path: "/benchmarks" }, { name: s.title, path: showdownPath(s.slug) }];
+    write(
+      `showdowns/${s.slug}.html`,
+      layout({
+        title,
+        description,
+        path: showdownPath(s.slug),
+        body: showdownBody(s),
+        jsonLd: { "@context": "https://schema.org", "@graph": [...siteNodes(), webPage(showdownPath(s.slug), title, description, s.date, s.date), breadcrumb(crumbs)] },
+        image: writeCard(OUT, "pages", `showdown-${s.slug}`, { kicker: "LiteLLM model showdown", title: s.title, subtitle: longDate(s.date), stats: [{ value: int(s.rows.length), label: "models" }] }),
+        track: { kind: "showdown", id: s.slug },
+        script: SHOWDOWN_PAGE_JS,
+      }),
+    );
+  }
+
   write("404.html", layout({ title: "Page not found | LiteLLM", description: "This page doesn't exist.", path: "/404", body: notFoundBody(), noindex: true }));
 
 
@@ -842,6 +864,7 @@ ${cheapestOnProvider(h.name, list)}
     { path: "/deprecated-models", lastmod: BUILD_DATE },
     { path: "/calculator", lastmod: BUILD_DATE },
     ...appEntries,
+    ...SHOWDOWNS.map((s) => ({ path: showdownPath(s.slug), lastmod: s.date })),
   ];
   write("sitemaps/pages.xml", urlset(pageEntries));
   write("sitemaps/models.xml", urlset(modelEntries.sort((a, b) => (b.lastmod ?? "").localeCompare(a.lastmod ?? ""))));

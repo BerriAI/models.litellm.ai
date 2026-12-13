@@ -1,0 +1,35 @@
+[
+  {
+    "slug": "2026-12-13-blind-rally",
+    "date": "2026-12-13",
+    "title": "Blind Rally",
+    "summary": "Each model read a written description of a 120 m obstacle track and designed a car for it with no test drives. A physics simulator raced the cars, and each model got the telemetry and two more attempts.",
+    "method": "The track has a washboard, a 0.8 m step, a 4.5 m gap, a 37 degree hill, boulders and a tunnel 1.3 m tall. Of 150 random car designs, 4 finished. Every model got the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-13-blind-rally/attempt-3.mp4",
+    "poster": "/showdown-media/2026-12-13-blind-rally/poster.jpg",
+    "videoCaption": "Attempt 3, all four cars on one track.",
+    "columns": ["Attempt 1", "Attempt 2", "Attempt 3"],
+    "rows": [
+      {
+        "model": "Claude Fable 5.2",
+        "cells": ["14.71 s", "15.37 s", "14.71 s"],
+        "note": "A flat four-wheel slab that drives the same upside down. It tried bigger wheels on attempt 2, then went back to its first car."
+      },
+      {
+        "model": "Gemini 4 Neon",
+        "cells": ["13.87 s", "12.27 s", "Out at 106 m"],
+        "note": "It removed a wheel for attempt 3. The car flipped at the gap and jammed at the tunnel mouth."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["Out at 106 m", "18.22 s", "15.57 s"],
+        "note": "Its first car jammed in the tunnel. It lowered the car after reading the telemetry."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["17.00 s", "15.01 s", "15.02 s"],
+        "note": "Finished all three attempts with three different cars."
+      }
+    ]
+  }
+]

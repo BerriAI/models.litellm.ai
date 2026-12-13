@@ -66,6 +66,7 @@ const pages: [string, string][] = [
     ...htmlFiles("rankings"),
     ...htmlFiles("new-models"),
     ...htmlFiles("deprecated-models"),
+    ...(existsSync(path.join(OUT, "showdowns")) ? htmlFiles("showdowns") : []),
     "models.html",
     "compare.html",
     "rankings.html",

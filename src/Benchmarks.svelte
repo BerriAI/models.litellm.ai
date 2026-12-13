@@ -2,6 +2,7 @@
   import PageHero from "./PageHero.svelte";
   import DiscoveryUpdates from "./DiscoveryUpdates.svelte";
   import CodingBenchmarks from "./CodingBenchmarks.svelte";
+  import Showdowns from "./Showdowns.svelte";
   let pilotOpen = false;
 </script>
 
@@ -12,6 +13,7 @@
     description="Compare quality, coding, and cost. Then find a provider for your model."
   />
   <DiscoveryUpdates rankingsOnly />
+  <Showdowns />
   <details class="pilot" bind:open={pilotOpen}>
     <summary
       ><strong>LiteLLM coding pilot</strong><span
