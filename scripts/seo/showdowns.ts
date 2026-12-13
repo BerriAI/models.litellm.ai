@@ -8,9 +8,10 @@ export function showdownBody(s: Showdown): string {
 <p class="answer">${esc(s.summary)}</p>
 <figure><video controls playsinline preload="metadata" poster="${esc(s.poster)}" src="${esc(s.video)}" data-showdown-video style="width:100%;aspect-ratio:16/9;border-radius:8px;background:#000"></video><figcaption>${esc(s.videoCaption)}</figcaption></figure>
 <section><h2>Results</h2>
-<div class="tbl"><table><caption>${esc(s.title)} results, run by LiteLLM on ${longDate(s.date)}. Finish time in seconds, or the distance where the car stopped.</caption><thead><tr><th>Model</th>${s.columns.map((c) => `<th>${esc(c)}</th>`).join("")}<th>What it did</th></tr></thead><tbody>${s.rows
-    .map((r) => `<tr><td>${esc(r.model)}</td>${r.cells.map((c) => `<td class="n">${esc(c)}</td>`).join("")}<td>${esc(r.note)}</td></tr>`)
+<div class="tbl"><table><caption>${esc(s.title)} results, run by LiteLLM on ${longDate(s.date)}. Finish time in seconds, or the distance where the car stopped.</caption><thead><tr><th>Model</th>${s.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${s.rows
+    .map((r) => `<tr><td>${esc(r.model)}</td>${r.cells.map((c) => `<td class="n">${esc(c)}</td>`).join("")}</tr>`)
     .join("")}</tbody></table></div></section>
+<section><h2>What each model did</h2><ul>${s.rows.map((r) => `<li><strong>${esc(r.model)}</strong>: ${esc(r.note)}</li>`).join("")}</ul></section>
 <section><h2>How it ran</h2><p>${esc(s.method)}</p></section>
 <p><a href="/benchmarks">All benchmarks and showdowns</a></p>`;
 }
