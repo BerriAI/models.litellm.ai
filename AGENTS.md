@@ -10,6 +10,8 @@ One exception: an `introPricing` entry in `overrides.json` may carry a hand-type
 
 A second exception: comparison pages show benchmark scores from Epoch AI's Benchmarking Hub (CC BY 4.0), credited on the page with a link and the date. Use Epoch's own runs, its Capabilities Index, and the external results Epoch republishes, each linked to its original source; match models exactly by id (the Capabilities Index, which has no ids, by exact display name), never by fuzzy name matching. Never turn scores into a verdict ("better", "best", "winner"), and never rank models by them.
 
+A third exception: model showdowns, the one-off experiments LiteLLM runs itself (`src/showdowns.json`, listed on `/showdowns`, one page each under `/showdowns/`). A showdown page shows what each model did in that run (times, distances, a video) and says how it ran and that it is a single run. The same rule holds: never name a winner or rank models by a showdown.
+
 ### Running the dev server
 
 ```bash
