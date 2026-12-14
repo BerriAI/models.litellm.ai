@@ -12,6 +12,8 @@ export type Showdown = {
   video: string;
   poster: string;
   videoCaption: string;
+  /** What a table cell means, shown in the results table caption. */
+  cellsMean: string;
   columns: string[];
   rows: { model: string; cells: string[]; note: string }[];
 };

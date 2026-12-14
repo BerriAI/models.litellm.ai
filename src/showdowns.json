@@ -9,6 +9,7 @@
     "video": "/showdown-media/2026-12-13-blind-rally/attempt-3.mp4",
     "poster": "/showdown-media/2026-12-13-blind-rally/poster.jpg",
     "videoCaption": "Attempt 3, all four cars on one track.",
+    "cellsMean": "Finish time in seconds, or the distance where the car stopped.",
     "columns": ["Attempt 1", "Attempt 2", "Attempt 3"],
     "rows": [
       {
@@ -39,46 +40,31 @@
     "title": "Hoverslam",
     "blurb": "New models each wrote one function to land a falling rocket booster, with no test flights, and we dropped it three times.",
     "summary": "Each model read a written description of a rocket booster falling at 180 m/s from 3 km up and wrote one Python function to land it on a pad. The model never ran its code. A physics simulator then dropped the same function three times: in calm air, in a crosswind, and in a gusting storm.",
-    "method": "The engine cannot throttle below 40%, which is still more than the booster weighs, so it cannot hover and the braking burn has to end at the ground. A landing counts at 5 m/s or less downward, 3 m/s or less sideways, 8 degrees or less of tilt, and within 20 m of the pad centre. The prompt said wind existed but gave no numbers. Every model got the same prompt, and each result is a single run. Gemini 4 Neon's first reply stopped mid-function and its second hit the 65,536-token output limit with no answer, so it has no flights. DeepSeek V4 Pro did not run because the API key had no balance.",
+    "method": "The engine cannot throttle below 40%, which is still more than the booster weighs, so it cannot hover and the braking burn has to end at the ground. A landing counts at 5 m/s or less downward, 3 m/s or less sideways, 8 degrees or less of tilt, and within 20 m of the pad centre. The prompt said wind existed but gave no numbers. Every model got the same prompt, and each result is a single run. Gemini 4 Neon's first reply stopped mid-function and its second hit the 65,536-token output limit with no answer, so it has no flights. DeepSeek V4 Pro did not run because the API key had no balance (HTTP 402).",
     "video": "/showdown-media/2026-12-14-hoverslam/hoverslam.mp4",
     "poster": "/showdown-media/2026-12-14-hoverslam/poster.jpg",
     "videoCaption": "The storm drop, then the results from all three drops.",
+    "cellsMean": "Distance from the pad centre at a landing, or what happened instead.",
     "columns": ["Calm", "Crosswind", "Storm"],
     "rows": [
       {
         "model": "Claude Fable 5.2",
-        "cells": [
-          "Landed, 0.6 m off centre",
-          "Landed, 1.2 m off centre",
-          "Landed, 0.9 m off centre"
-        ],
+        "cells": ["0.6 m", "1.2 m", "0.9 m"],
         "note": "A short tilted burn high up to steer toward the pad, a coast, then one braking burn. About 1,320 kg of the 4,000 kg of fuel left each time. Its first reply used all 32,000 allowed tokens on thinking, so it ran again with a higher limit."
       },
       {
         "model": "GPT-6.3 Astra",
-        "cells": [
-          "Landed, 7.7 m off centre",
-          "Landed, 7.8 m off centre",
-          "Tipped over, 3.1 m/s sideways"
-        ],
+        "cells": ["7.7 m", "7.8 m", "Tipped over"],
         "note": "Answered in 58 seconds. One long burn at low throttle that landed with under 300 kg of fuel left. In the storm it touched down 7.2 m from centre at 2.2 m/s but was still moving sideways at 3.1 m/s, over the 3.0 m/s limit."
       },
       {
         "model": "Grok 4.7",
-        "cells": [
-          "Landed, 0.8 m off centre",
-          "Landed, 0.2 m off centre",
-          "Landed, 2.2 m off centre"
-        ],
+        "cells": ["0.8 m", "0.2 m", "2.2 m"],
         "note": "Took 15 minutes and wrote 375 lines. It restarted the engine 4, 5 and 7 times across the three drops."
       },
       {
         "model": "Mistral Large 4",
-        "cells": [
-          "Landed, 0.1 m off centre",
-          "Landed, 0.6 m off centre",
-          "Landed, 0.0 m off centre"
-        ],
+        "cells": ["0.1 m", "0.6 m", "0.0 m"],
         "note": "One burn per drop, and within 0.6 m of the pad centre on all three."
       },
       {
