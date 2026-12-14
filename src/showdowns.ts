@@ -5,6 +5,8 @@ export type Showdown = {
   slug: string;
   date: string;
   title: string;
+  /** One sentence for the /showdowns list. */
+  blurb: string;
   summary: string;
   method: string;
   video: string;
