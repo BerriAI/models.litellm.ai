@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-17-slingshot",
+    "date": "2026-12-17",
+    "title": "Slingshot",
+    "blurb": "Six new models each plotted a gravity-assist flight plan past three black holes and three laser gates with no simulator, and we launched them.",
+    "summary": "Each model read a written spec of a 120 by 64 km gravitational slalom with three stationary gravity wells, three laser-walled gates, and a 3.5 km docking portal, then sent back one launch vector and up to three timed impulse burns as JSON with no simulator.",
+    "method": "The course places Vortex (-12, -8), Anchor (14, 8), and Sling (34, -10) beside three ordered gates, with a 12 km/s launch limit and a 6 km/s total delta-v budget integrated with RK4 at dt = 0.005 s. Of 500 random flight plans, 2 docked. Every model got the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-17-slingshot/slingshot.mp4",
+    "poster": "/showdown-media/2026-12-17-slingshot/poster.jpg",
+    "videoCaption": "All four flying probes on one course at 0.5x playback speed.",
+    "columns": ["Gates", "Peak speed", "Result"],
+    "rows": [
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["3 / 3", "33.24 km/s", "Docked in 3.73 s"],
+        "note": "Fired a 6.00 km/s impulse at t = 0.005 s right off the launch pad at 13.44 degrees. Answered in 95.9 s."
+      },
+      {
+        "model": "Claude Fable 5.2",
+        "cells": ["3 / 3", "32.88 km/s", "Docked in 4.00 s"],
+        "note": "Split 5.95 km/s of delta-v between a launch boost at t = 0.005 s and a downward trim burn at t = 3.0 s. Answered in 485.0 s."
+      },
+      {
+        "model": "Gemini 4 Neon",
+        "cells": ["3 / 3", "28.74 km/s", "Out at 5.66 s (4.78 km min dist)"],
+        "note": "Cleared all three gates and passed 1.28 km outside the 3.5 km portal rim after a t = 3.0 s upward burn. Result is from a second call with thinkingLevel LOW after the default call hit MAX_TOKENS while thinking."
+      },
+      {
+        "model": "Mistral Large 4",
+        "cells": ["2 / 3", "37.08 km/s", "Hit Sling at 3.95 s"],
+        "note": "Flew a zero-burn ballistic shot at 19.0 degrees, cleared two gates, and struck the third gravity well. Answered in 986.8 s."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["-", "-", "No plan"],
+        "note": "Returned one sentence of commentary after 16.6 s with no JSON."
+      },
+      {
+        "model": "DeepSeek V4 Pro",
+        "cells": ["-", "-", "No plan"],
+        "note": "Streamed 142,531 characters of reasoning on a 64k token budget without emitting a final JSON answer."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
