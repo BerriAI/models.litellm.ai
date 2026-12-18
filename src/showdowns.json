@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-18-gridlock",
+    "date": "2026-12-18",
+    "title": "Gridlock",
+    "blurb": "Six new models each wrote one Python Tron lightcycle bot with no simulator, and we ran them head-to-head across 18 symmetric rounds on three arenas.",
+    "summary": "Each model read the rules of a 44 by 44 Tron lightcycle grid and submitted a single Python choose_move function with no simulator. All six bots competed simultaneously across 18 rounds with rotated spawn slots on Open Grid, Pillar Vault, and Shrinking Storm.",
+    "method": "Every tick each living cycle moves one cell and leaves a permanent wall. Hitting the border, a pillar, a storm wall, any trail, or colliding head-on removes a cycle from the round. Six rounds ran per map so every model started once in each spawn slot, with a 50 ms per-tick timeout. Six safe-random bots averaged 44.1 ticks on the same schedule. Each model ran once to produce one bot, so these are single runs.",
+    "video": "/showdown-media/2026-12-18-gridlock/gridlock.mp4",
+    "poster": "/showdown-media/2026-12-18-gridlock/poster.jpg",
+    "videoCaption": "Highlight rounds from Open Grid, Pillar Vault, and Shrinking Storm with all six lightcycles.",
+    "columns": ["Last Standing", "Avg Ticks", "Points", "Rival Cutoffs"],
+    "rows": [
+      {
+        "model": "Claude Fable 5.2",
+        "cells": ["8 / 18", "228.1", "94.0", "2"],
+        "note": "Voronoi Warden (416 lines, 1.72 ms/tick). Last standing in 2 Open Grid, 2 Pillar Vault, and 4 Shrinking Storm rounds with 0 timeouts and 0 errors."
+      },
+      {
+        "model": "Gemini 4 Neon",
+        "cells": ["6 / 18", "184.2", "82.0", "4"],
+        "note": "VORONOI PULSE (241 lines, 0.73 ms/tick). Last standing in 2 rounds on each map; every elimination came from running out of room on its own trail rather than a rival trail, pillar, or storm wall."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["4 / 18", "169.4", "58.0", "2"],
+        "note": "Razor (372 lines, 3.38 ms/tick). Last standing in 2 Open Grid and 2 Pillar Vault rounds, then scored 6.0 points across the 6 Shrinking Storm rounds."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["0 / 18", "178.7", "58.0", "4"],
+        "note": "Vector Warden (405 lines, 0.99 ms/tick). Reached late ticks across Pillar Vault (28.0 points) and Shrinking Storm (20.0 points) with 16 own-trail eliminations and 2 rival-trail eliminations."
+      },
+      {
+        "model": "Mistral Large 4",
+        "cells": ["0 / 18", "135.2", "48.0", "5"],
+        "note": "Aegis (195 lines, 2.34 ms/tick). Recorded 5 rival-trail cutoffs across the tournament alongside 4 storm-wall and 2 pillar eliminations."
+      },
+      {
+        "model": "DeepSeek V4 Pro",
+        "cells": ["0 / 18", "113.6", "38.0", "0"],
+        "note": "VOIDRUNNER (199 lines, 1.98 ms/tick). Answered after 158,770 reasoning characters; eliminated 7 times on rival trails, 6 on its own trail, and 5 on the storm wall."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
