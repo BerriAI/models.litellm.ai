@@ -9,6 +9,7 @@
     "video": "/showdown-media/2026-12-15-overload/overload.mp4",
     "poster": "/showdown-media/2026-12-15-overload/poster.jpg",
     "videoCaption": "The 150 t and 160 t overload crossings plus the results card.",
+    "resultsCaption": "Steel length used, crossing outcomes at 75 t, 150 t, and 160 t, and highest load crossed in 5 t steps.",
     "columns": ["Steel used", "75 t", "150 t", "160 t", "Max load"],
     "rows": [
       {
@@ -43,6 +44,7 @@
     "video": "/showdown-media/2026-12-13-blind-rally/attempt-3.mp4",
     "poster": "/showdown-media/2026-12-13-blind-rally/poster.jpg",
     "videoCaption": "Attempt 3, all four cars on one track.",
+    "resultsCaption": "Finish time in seconds, or the distance where the car stopped.",
     "columns": ["Attempt 1", "Attempt 2", "Attempt 3"],
     "rows": [
       {
