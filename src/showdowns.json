@@ -32,5 +32,49 @@
         "note": "Finished all three attempts with three different cars."
       }
     ]
+  },
+  {
+    "slug": "2026-12-19-ringout",
+    "date": "2026-12-19",
+    "title": "Ringout",
+    "blurb": "Five models wrote Python controllers for hover-puck sumo across three arenas.",
+    "summary": "Each model received the same physics spec and wrote a controller without test runs. Six pucks shared the disc, using thrust and timed dashes to stay on it or push another puck off the rim.",
+    "method": "This was one tournament of 18 rounds, with six rotated starts in each of three arenas. The simulator ran at 20 ticks per second and capped each round at 45 seconds. If multiple pucks remained, their distances to the center determined their placements. Points came from placements, not knockouts. Grok 4.7 timed out before returning code, so a baseline bot filled its slot. Claude's first response contained no text. Its retry used medium reasoning effort and a higher token limit.",
+    "video": "/showdown-media/2026-12-19-ringout/video.mp4",
+    "poster": "/showdown-media/2026-12-19-ringout/poster.jpg",
+    "videoCaption": "A replay from the shrinking disc, where the radius fell from 22 m to 5.5 m.",
+    "columns": ["Points", "Knockouts"],
+    "rows": [
+      {
+        "model": "Claude Fable 5.2",
+        "cells": ["86", "0"],
+        "note": "It steered around pillars, braked near the rim and saved its dash for recovery or the final seconds."
+      },
+      {
+        "model": "DeepSeek V4 Pro",
+        "cells": ["28", "3"],
+        "note": "It looked for pucks near the rim and scored all three knockouts on the shrinking disc."
+      },
+      {
+        "model": "Gemini 4 Neon",
+        "cells": ["36", "0"],
+        "note": "It simulated candidate thrust vectors and used three dashes across 18 rounds."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["73", "1"],
+        "note": "It used 263 dashes and simulated movement to choose its thrust in the final seconds."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["Not run", "Not run"],
+        "note": "The API request timed out after 25 minutes without a controller."
+      },
+      {
+        "model": "Mistral Large 4",
+        "cells": ["58", "3"],
+        "note": "It checked whether a dash would cross the rim or hit a pillar and scored all three knockouts on the shrinking disc."
+      }
+    ]
   }
 ]
