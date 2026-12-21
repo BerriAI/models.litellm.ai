@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { track } from "./analytics";
   import { onMount } from "svelte";
+  import PageHero from "./PageHero.svelte";
   import { fly } from "svelte/transition";
   import Fuse from "fuse.js";
 
@@ -111,6 +113,7 @@
   }
 
   function copyToClipboard(text: string, id: string) {
+    track("Copied", { what: "guardrail_code", guardrail: id });
     navigator.clipboard.writeText(text);
     copiedId = id;
     setTimeout(() => (copiedId = ""), 2000);
@@ -121,6 +124,7 @@
       expandedRows.delete(id);
     } else {
       expandedRows.add(id);
+      track("Guardrail Expanded", { guardrail: id });
     }
     expandedRows = expandedRows;
   }
@@ -160,16 +164,8 @@
   $: query, selectedCategory, selectedInputType, filterResults();
 </script>
 
-<div class="guardrails-container">
-  <div class="hero">
-    <div class="hero-badge">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-      Community-contributed
-    </div>
-    <h1 class="hero-title">Custom Code Guardrails</h1>
-    <p class="hero-subtitle">
-      Copy, customize, and deploy guardrails to protect your LLM applications.
-    </p>
+<div class="hf-hero-wrap">
+  <PageHero id="guardrails" title="GUARDRAILS" description="Checks you can copy, customize, and deploy.">
     <div class="cta-buttons">
       <a href="https://docs.litellm.ai/docs/proxy/guardrails/custom_code_guardrail" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
@@ -180,8 +176,9 @@
         Contribute
       </a>
     </div>
-  </div>
-
+  </PageHero>
+</div>
+<div class="guardrails-container">
   <div class="search-section">
     <div class="search-bar-container">
       <div class="search-input-wrapper">
@@ -189,7 +186,7 @@
           <circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/>
           <path d="M12.5 12.5L16.5 16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
-        <input bind:value={query} type="text" autocomplete="off" placeholder="Search guardrails..." class="search-input" />
+        <input bind:value={query} type="text" autocomplete="off" placeholder="Search guardrails..." class="search-input" aria-label="Search guardrails" />
       </div>
 
       <select bind:value={selectedCategory} class="filter-select">
@@ -207,9 +204,9 @@
       </select>
     </div>
 
-    <div class="results-count">
+    {#if !loading}<div class="results-count">
       {results.length} guardrail{results.length !== 1 ? "s" : ""} found
-    </div>
+    </div>{/if}
   </div>
 
   {#if loading}
@@ -302,31 +299,9 @@
 </div>
 
 <style>
-  .guardrails-container { max-width: 1000px; margin: 0 auto; padding: 0 2rem 4rem; }
+  .guardrails-container { max-width: var(--page-width); margin: 0 auto; padding: 24px var(--page-gutter) 48px; }
 
-  .hero { text-align: center; padding: 2rem 0 2.5rem; }
-
-  .hero-badge {
-    display: inline-flex; align-items: center; gap: 0.5rem;
-    padding: 0.375rem 1rem; background: var(--bg-secondary);
-    border: 1px solid var(--border-color); border-radius: 100px;
-    font-size: 0.8125rem; font-weight: 500; color: var(--muted-color);
-    margin-bottom: 1.25rem;
-  }
-
-  .hero-badge svg { color: var(--litellm-primary); }
-
-  .hero-title {
-    font-size: 2.25rem; font-weight: 800; margin: 0 0 0.5rem 0;
-    color: var(--text-color); letter-spacing: -0.03em;
-  }
-
-  .hero-subtitle {
-    font-size: 1.0625rem; color: var(--muted-color);
-    margin: 0 0 1.5rem 0; max-width: 500px; margin-left: auto; margin-right: auto;
-  }
-
-  .cta-buttons { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; }
+  .cta-buttons { display: flex; gap: 0.75rem; justify-content: flex-start; flex-wrap: wrap; }
 
   .btn {
     display: inline-flex; align-items: center; gap: 0.375rem;
@@ -335,7 +310,7 @@
     border: 1px solid transparent;
   }
 
-  .btn-primary { background: var(--litellm-primary); color: white; }
+  .btn-primary { background: var(--litellm-primary); color: var(--litellm-on-primary); }
   .btn-primary:hover { background: var(--litellm-dark); }
 
   .btn-secondary { background: transparent; color: var(--text-color); border-color: var(--border-color); }
@@ -353,19 +328,19 @@
   }
 
   .search-input {
-    width: 100%; padding: 0.625rem 1rem 0.625rem 2.75rem; font-size: 0.9375rem;
-    border: 1px solid var(--border-color); border-radius: 10px;
+    width: 100%; padding: 0.625rem 1rem 0.625rem 2.75rem; font-size: 14px;
+    border: 1px solid var(--border-color); border-radius: var(--control-radius);
     background-color: var(--bg-color); color: var(--text-color);
-    transition: border-color 0.15s; height: 40px; box-sizing: border-box;
+    transition: border-color 0.15s; height: 44px; box-sizing: border-box;
   }
 
-  .search-input:focus { outline: none; border-color: var(--litellm-primary); box-shadow: 0 0 0 3px rgba(99,102,241,0.08); }
+  .search-input:focus { outline: none; border-color: var(--litellm-primary); box-shadow: 0 0 0 3px var(--focus-ring); }
 
   .filter-select {
     padding: 0.625rem 1rem; font-size: 0.875rem;
-    border: 1px solid var(--border-color); border-radius: 10px;
+    border: 1px solid var(--border-color); border-radius: var(--surface-radius);
     background-color: var(--bg-color); color: var(--text-color);
-    min-width: 140px; height: 40px; cursor: pointer;
+    min-width: 140px; height: 44px; cursor: pointer;
   }
 
   .filter-select:focus { outline: none; border-color: var(--litellm-primary); }
@@ -376,7 +351,7 @@
 
   .guardrail-card {
     background: var(--card-bg); border: 1px solid var(--border-color);
-    border-radius: 10px; padding: 1.25rem; cursor: pointer;
+    border-radius: var(--surface-radius); padding: 1.25rem; cursor: pointer;
     transition: all 0.15s ease;
   }
 
@@ -412,7 +387,7 @@
     border-radius: 4px; color: var(--muted-color); font-weight: 500;
   }
 
-  .tag-more { background: var(--litellm-primary); color: white; }
+  .tag-more { background: var(--litellm-primary); color: var(--litellm-on-primary); }
 
   .input-type-badge {
     font-size: 0.6875rem; padding: 0.25rem 0.625rem;
@@ -421,7 +396,7 @@
 
   .input-type-badge.request { background: #dbeafe; color: #1e40af; }
   .input-type-badge.response { background: #dcfce7; color: #166534; }
-  .input-type-badge.both { background: #f3e8ff; color: #7c3aed; }
+  .input-type-badge.both { background: var(--bg-tertiary); color: var(--text-secondary); }
 
   .card-expanded { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color); }
 
@@ -434,7 +409,7 @@
 
   .copy-btn {
     font-size: 0.75rem; padding: 0.25rem 0.625rem; background: var(--litellm-primary);
-    color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;
+    color: var(--litellm-on-primary); border: none; border-radius: 4px; cursor: pointer; font-weight: 600;
   }
 
   .copy-btn:hover { opacity: 0.85; }
@@ -442,7 +417,7 @@
   .code-block, .usage-code {
     background: var(--code-bg); border: 1px solid var(--border-color);
     border-radius: 8px; padding: 1rem; overflow-x: auto;
-    font-family: 'JetBrains Mono', 'Menlo', monospace; font-size: 0.75rem;
+    font-family: 'IBM Plex Mono', 'Menlo', monospace; font-size: 0.75rem;
     line-height: 1.6; margin: 0; text-align: left; white-space: pre;
   }
 
@@ -473,7 +448,6 @@
 
   @media (max-width: 768px) {
     .guardrails-container { padding: 0 1rem 2rem; }
-    .hero-title { font-size: 1.75rem; }
     .search-bar-container { flex-direction: column; }
     .filter-select { width: 100%; }
   }

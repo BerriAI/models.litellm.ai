@@ -1,14 +1,20 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { afterUpdate, createEventDispatcher, onDestroy, onMount } from "svelte";
   import { fly } from "svelte/transition";
 
-  import Fuse from "fuse.js";
-  import { getProviderInitial, getProviderLogo } from "./providers";
+  import { getProviderDisplayName, getProviderInitial, getProviderLogo, modelProviderId } from "./providers";
   import ProviderDropdown from "./ProviderDropdown.svelte";
-  import { trackSearch } from "./analytics";
-  import {
-    fetchAllCatalogModels,
-  } from "./catalogApi";
+  import { track, trackSearch } from "./analytics";
+  import { buildInfo, formatStars } from "./buildInfo";
+  import CatalogStats from "./CatalogStats.svelte";
+  import QuickStartBox from "./QuickStartBox.svelte";
+  import CatalogQuickStart from "./CatalogQuickStart.svelte";
+  import PageHero from "./PageHero.svelte";
+  import { searchIntent } from "./searchIntent";
+  import { catalogCapabilities } from "./modelCapabilities";
+  import { sanitizeSearchQuery } from "./searchQuery";
+  import { createSettledSearch } from "./settledSearch";
+  import { loadCatalogData, type CatalogItem } from "./catalogData";
   import {
     isImagePricingMode,
     isAudioPricingMode,
@@ -17,10 +23,6 @@
     imageModeInputSortValue,
     imageModeOutputSortValue,
     getImagePricingExtraRows,
-    getLiteLLmSdkSnippet,
-    getLiteLLmSdkSnippetHtml,
-    getLiteLLmProxyCurlSnippet,
-    getLiteLLmProxyCurlSnippetHtml,
     displayChatInputCost,
     displayChatOutputCost,
     displayChatCacheRead,
@@ -30,9 +32,33 @@
     chatSortCacheRead,
     chatSortCacheWrite,
   } from "./modelPresentation";
+  import { getLiteLLmSdkSnippet, getLiteLLmProxyCurlSnippet, getModelUsage, highlightSnippet } from "./modelUsage";
+  import { getVoiceUsage, getVoiceWebSocketSnippet } from "./voiceUsage";
+  import {
+    EMPTY_MODELS_DEV_INDEX,
+    compareReleaseDates,
+    deriveModelMeta,
+    formatReleaseDate,
+    formatReleaseMonth,
+    type ModelsDevIndex,
+  } from "./modelMeta";
+  import { catalogRegions, modelRegions, type RegionKey } from "./modelRegions";
+  import { tokenLimitValue, type CatalogMatches, type ModelFilters } from "./modelSearch";
+  import { createModelSearcher, type ModelSearcher, type SearchReply } from "./backgroundSearch";
+  import SearchWorker from "./searchWorker?worker";
+  import { longestPerColumn, rowOffsets, rowsInView } from "./rowWindow";
+  import CompareModels from "./CompareModels.svelte";
+  import { COMPARE_MAX, COMPARE_MIN, COMPARE_PARAM, parseCompareParam, toggleCompare } from "./modelCompare";
+
+  export let compact = false;
+  export let aiOpen = false;
+  const dispatch = createEventDispatcher<{ querychange: { query: string }; askai: void }>();
+  $: dispatch("querychange", { query });
 
   type Item = {
     name: string;
+    display_name: string;
+    release_date: string | null;
     [key: string]: any;
   };
 
@@ -58,10 +84,29 @@
   let selectedProvider: string = "";
   let maxInputTokens: number | null = null;
   let maxOutputTokens: number | null = null;
+  let freeOnly = false;
+  let output: NonNullable<ModelFilters["output"]> = "";
+  let inputs: NonNullable<ModelFilters["inputs"]> = [];
+  let capabilities: string[] = [];
+  let regions: RegionKey[] = [];
+  let regionOptions: ReturnType<typeof catalogRegions> = [];
+  let filtersOpen = false;
+  let capabilityOptions: ReturnType<typeof catalogCapabilities> = [];
+  $: extraCapabilityCount = capabilityOptions.slice(8).filter(({ key }) => capabilities.includes(key)).length;
+  const outputTabs: { value: NonNullable<ModelFilters["output"]>; label: string }[] = [{ value: "", label: "All" }, { value: "text", label: "Text" }, { value: "image", label: "Image" }, { value: "video", label: "Video" }, { value: "audio", label: "Speech" }, { value: "embedding", label: "Embeddings" }];
+  const inputOptions: NonNullable<ModelFilters["inputs"]> = ["text", "image", "file", "audio", "video"];
+  let hiddenCount = 0;
+  let catalogFetchedAt: number | null = null;
+  let refreshing = false;
+  let refreshError = "";
+  let refreshCatalog: (forceRefresh?: boolean) => void = () => {};
+  $: intent = searchIntent(query);
 
   // Sorting state
-  let sortColumn: string = "";
-  let sortDirection: "asc" | "desc" = "asc";
+  let sortColumn: string = "released";
+  let sortDirection: "asc" | "desc" = "desc";
+  let userSorted = false;
+  $: sortApplied = userSorted || !query;
 
   // Copy toast
   let copiedModel = "";
@@ -70,10 +115,15 @@
   let searchInput: HTMLInputElement;
   let searchFocused = false;
 
+  function focusSiteSearch() {
+    searchInput?.focus({ preventScroll: true });
+    searchInput?.scrollIntoView({ block: "center" });
+  }
+
   function handleKeydown(e: KeyboardEvent) {
-    if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+    if (!compact && (e.metaKey || e.ctrlKey) && e.key === "k") {
       e.preventDefault();
-      searchInput?.focus();
+      focusSiteSearch();
     }
     if (e.key === "Escape" && document.activeElement === searchInput) {
       searchInput?.blur();
@@ -84,8 +134,43 @@
   let codeTabStates: Record<string, "sdk" | "proxy"> = {};
 
   onMount(() => {
+    const desktop = window.matchMedia("(min-width: 1100px)");
+    const resizeFilters = () => { filtersOpen = desktop.matches; };
+    resizeFilters();
+    desktop.addEventListener("change", resizeFilters);
+    return () => desktop.removeEventListener("change", resizeFilters);
+  });
+
+  function readCatalogLocation() {
     const urlParams = new URLSearchParams(window.location.search);
-    query = urlParams.get("q") ?? "";
+    query = sanitizeSearchQuery(urlParams.get("q"));
+    const sharedNames = parseCompareParam(urlParams.get(COMPARE_PARAM));
+    if (sharedNames.length) {
+      compareNames = catalogItems.size ? sharedNames.filter((name) => catalogItems.has(name)) : sharedNames;
+    }
+    const openFromLink = sharedNames.length > 0 && compareNames.length >= COMPARE_MIN;
+    if (urlParams.has(COMPARE_PARAM) && !openFromLink) setCompareUrl(null);
+    if (openFromLink && !compareOpen) track("Compare Opened", { models: compareNames, count: compareNames.length, source: "link" });
+    compareOpen = openFromLink;
+  }
+
+  export function restoreComparison(): boolean {
+    if (!compareNames.length) return false;
+    readCatalogLocation();
+    return true;
+  }
+
+  onMount(() => {
+    readCatalogLocation();
+
+    fetch("/models/slugs.json")
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((map: Record<string, string>) => {
+        modelPages = map;
+      })
+      .catch(() => {
+        // No generated pages in dev builds; rows stay plain text.
+      });
 
     fetch(
       `https://api.github.com/repos/${REPO_FULL_NAME}/commits/${DEFAULT_BRANCH}`,
@@ -98,98 +183,91 @@
       .then((res) => res.text())
       .then((text) => {
         sha = text;
-      });
+      })
+      .catch(() => { /* Issue links can fall back to the main branch. */ });
 
-    const finishLoad = (items: Item[]) => {
-      providers = [
-        ...new Set(
-          items
-            .map((i) => i.litellm_provider)
-            .filter(Boolean),
-        ),
-      ];
-      providers.sort();
-
-      index = new Fuse(items, {
-        threshold: 0.3,
-        keys: [
-          {
-            name: "name",
-            weight: 1.5,
-          },
-          "mode",
-          "litellm_provider",
-        ],
-      });
-
-      results = items.map((item, refIndex) => ({ item, refIndex }));
-      loading = false;
+    const showCatalog = (rawItems: CatalogItem[], metadata: ModelsDevIndex) => {
+      if (destroyed) return;
+      restartSearchWorker();
+      const items: Item[] = rawItems.map((item) => ({
+        ...item,
+        ...deriveModelMeta(item.name, metadata),
+        regions: modelRegions(item),
+      }));
+      catalogItems = new Map(items.map((item) => [item.name, item]));
+      compareNames = compareNames.filter((name) => catalogItems.has(name));
+      providers = [...new Set(items.map((item) => item.litellm_provider).filter((provider): provider is string => typeof provider === "string" && !!provider))].sort();
+      capabilityOptions = catalogCapabilities(items);
+      regionOptions = catalogRegions(items);
+      searcher = createModelSearcher(
+        items,
+        (message) => searchWorker?.postMessage(message),
+        acceptMatches,
+      );
+      if (searchWorkerFailed) searcher.workerFailed();
     };
 
-    if (useLocalCatalogApi) {
-      fetch(
-        `https://raw.githubusercontent.com/${REPO_FULL_NAME}/main/${RESOURCE_PATH}`,
-      )
-        .then((res) => res.text())
-        .then((text) => {
-          lines = text.split("\n");
+    let catalogRevision = 0;
+    refreshCatalog = (forceRefresh = false) => {
+      const revision = ++catalogRevision;
+      refreshing = true;
+      refreshError = "";
+      loadCatalogData(useLocalCatalogApi, catalogApiBase, { forceRefresh })
+        .then(({ items, lines: sourceLines, metadata, fetchedAt }) => {
+          if (destroyed || revision !== catalogRevision) return;
+          lines = sourceLines;
+          catalogFetchedAt = fetchedAt;
+          loadError = null;
+          showCatalog(items, EMPTY_MODELS_DEV_INDEX);
+          metadata.then((index) => {
+            if (index.size && revision === catalogRevision) showCatalog(items, index);
+          });
         })
-        .catch((err) => {
-          console.error(err);
-        });
-      fetchAllCatalogModels(catalogApiBase)
-        .then(({ models }) => {
-          finishLoad(models as Item[]);
-        })
-        .catch((err) => {
-          console.error(err);
-          loadError =
-            "Failed to load model catalog from the local API. Check that the litellm-model-catalog-api service is running and reachable.";
+        .catch((error) => {
+          if (destroyed || revision !== catalogRevision) return;
+          console.error(error);
+          const message = useLocalCatalogApi
+            ? "Could not refresh the local catalog. Check the catalog API connection."
+            : "Could not refresh the catalog. Please try again.";
+          if (matches) refreshError = message;
+          else loadError = message;
           loading = false;
-        });
-      return;
-    }
-
-    fetch(
-      `https://raw.githubusercontent.com/${REPO_FULL_NAME}/main/${RESOURCE_PATH}`,
-    )
-      .then((res) => res.text())
-      .then((text) => {
-        lines = text.split("\n");
-        const parsed = JSON.parse(text) as Record<string, unknown>;
-        const items: Item[] = Object.entries(parsed)
-          .filter(([k]) => k !== "sample_spec")
-          .map(([k, v]: any) => ({ name: k, ...v }));
-        finishLoad(items);
-      });
+        })
+        .finally(() => { if (!destroyed && revision === catalogRevision) refreshing = false; });
+    };
+    refreshCatalog();
   });
 
-  const debounce = (callback: Function, wait = 500) => {
-    let timeout: ReturnType<typeof setTimeout>;
+  const queryAnalytics = createSettledSearch((search) => {
+    trackSearch(search.query, search.filters.provider, search.resultsCount, { ...search.filters, hiddenCount: search.hiddenCount });
+  });
+  let analyticsRevision = 0;
+  let activeSearch: { query: string; filters: ModelFilters };
 
-    return (...args: any[]) => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => callback(...args), wait);
-    };
-  };
+  function acceptMatches(found: CatalogMatches<Item>) {
+    if (destroyed) return;
+    matches = found.items;
+    hiddenCount = found.hiddenCount;
+    searching = false;
+    queryAnalytics.settle(analyticsRevision, { ...activeSearch, resultsCount: found.items.length, hiddenCount: found.hiddenCount });
+  }
 
-  const trackSearchDebounced = debounce((query: string, provider: string, resultsCount: number) => {
-    if (query) {
-      trackSearch(query, provider, resultsCount);
-    }
-  }, 1000);
+  function clearFilters() {
+    track("Filters Reset", { query });
+    selectedProvider = "";
+    maxInputTokens = null;
+    maxOutputTokens = null;
+    freeOnly = false;
+    output = "";
+    inputs = [];
+    capabilities = [];
+    regions = [];
+  }
 
-  const getIssueUrlForAdd = (query: string) => {
-    const q = encodeURIComponent(query);
-    const body = encodeURIComponent(
-      `Source: <SOURCE_URL>
-
-We need to update both [${RESOURCE_NAME}](https://github.com/${REPO_FULL_NAME}/blob/${sha ?? DEFAULT_BRANCH}/${RESOURCE_PATH}) and [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_NAME}/blob/${sha ?? DEFAULT_BRANCH}/${RESOURCE_BACKUP_PATH}) to reflect the new model.
-`,
-    );
-
-    return `https://github.com/${REPO_FULL_NAME}/issues/new?labels=enhancement,fastrepl&title=Add+%22${q}%22+in+%22${RESOURCE_NAME}%22&body=${body}`;
-  };
+  function requestModel() {
+    track("Request Model Clicked", { query, source: "no_results" });
+    window.dispatchEvent(new CustomEvent("request-support", { detail: { modelName: query.trim() } }));
+  }
 
   const getIssueUrlForFix = (name: string) => {
     const repo = `https://github.com/${REPO_FULL_NAME}`;
@@ -217,19 +295,208 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   let sha: string | null = null;
   let query = "";
   let lines: string[] = [];
-  let index: Fuse<Item>;
+  let searcher: ModelSearcher<Item> | null = null;
+  let matches: Item[] | null = null;
+  let searching = false;
+  let searchWorkerFailed = false;
+  let destroyed = false;
+  let searchWorker: Worker | null = null;
+  function restartSearchWorker() {
+    searchWorker?.terminate();
+    searchWorker = null;
+    searchWorkerFailed = false;
+    try {
+      searchWorker = new SearchWorker();
+      searchWorker.onmessage = (event: MessageEvent<SearchReply>) => searcher?.receive(event.data);
+      searchWorker.onerror = searchWorker.onmessageerror = () => {
+        searchWorkerFailed = true;
+        searcher?.workerFailed();
+      };
+    } catch {
+      searchWorkerFailed = true;
+    }
+  }
+  onDestroy(() => {
+    destroyed = true;
+    queryAnalytics.cancel();
+    searchWorker?.terminate();
+    rowHeightObserver.disconnect();
+    cancelAnimationFrame(viewFrame);
+  });
   let results: ResultItem[] = [];
   let loading = true;
   let loadError: string | null = null;
   let expandedRows = new Set<string>();
 
-  $: {
-    if (index) {
-      filterResults(query, selectedProvider, maxInputTokens, maxOutputTokens);
+  let catalogItems = new Map<string, Item>();
+  let compareNames: string[] = [];
+  let compareOpen = false;
+  $: compareModels = compareNames.flatMap((name) => catalogItems.get(name) ?? []);
+  $: compareFull = compareNames.length >= COMPARE_MAX;
+  $: if (compareOpen && catalogItems.size && compareModels.length < COMPARE_MIN) closeCompare();
+
+  function setCompareUrl(names: string[] | null) {
+    const url = new URL(window.location.href);
+    if (names) url.searchParams.set(COMPARE_PARAM, names.join(","));
+    else url.searchParams.delete(COMPARE_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }
+
+  function toggleCompareModel(name: string, source: "row" | "bar" | "dialog") {
+    const selected = compareNames.includes(name);
+    const item = catalogItems.get(name);
+    compareNames = toggleCompare(compareNames, name);
+    track(selected ? "Compare Model Removed" : "Compare Model Added", { model: name, provider: item?.litellm_provider, mode: item?.mode, count: compareNames.length, source, query });
+    if (compareOpen) setCompareUrl(compareNames);
+  }
+
+  function openCompare() {
+    compareNames = compareModels.map((item) => item.name);
+    compareOpen = true;
+    setCompareUrl(compareNames);
+    track("Compare Opened", { models: compareNames, providers: compareModels.map((item) => item.litellm_provider), count: compareNames.length, source: "catalog", query });
+  }
+
+  function closeCompare() {
+    compareOpen = false;
+    setCompareUrl(null);
+    track("Compare Closed", { count: compareNames.length });
+  }
+
+  function clearCompare() {
+    track("Compare Cleared", { count: compareNames.length });
+    compareNames = [];
+  }
+
+  /** Cost-map key -> static model page slug, written by scripts/seo/generate.ts at build time. */
+  let modelPages: Record<string, string> = {};
+
+  const CELL_COLUMN_COUNT = 6;
+  let rowHeights = new Map<string, number>();
+  let detailHeights = new Map<string, number>();
+  let typicalRowHeight = 64;
+  let rowsTop: HTMLElement | null = null;
+  let viewTop = 0;
+  let viewBottom = window.innerHeight;
+  let measuredWidth = window.innerWidth;
+  let renderAllRows = false;
+  let viewFrame = 0;
+
+  $: offsets = rowOffsets(
+    results.map(
+      ({ item }) =>
+        (rowHeights.get(item.name) ?? typicalRowHeight) +
+        (expandedRows.has(item.name) ? (detailHeights.get(item.name) ?? 0) : 0),
+    ),
+  );
+  $: rowNumbers = rowOffsets(
+    results.map(({ item }) => (expandedRows.has(item.name) ? 2 : 1)),
+  );
+  $: shownRange = renderAllRows
+    ? { start: 0, end: results.length }
+    : rowsInView(offsets, viewTop, viewBottom);
+  $: shownStart = shownRange.start;
+  $: shownEnd = shownRange.end;
+  $: shownResults = results.slice(shownStart, shownEnd);
+  $: rowsAbovePx = offsets[shownStart];
+  $: rowsBelowPx = offsets[results.length] - offsets[shownEnd];
+  $: sizerCells = longestPerColumn(
+    results.map(({ item }) => cellTexts(item)),
+    CELL_COLUMN_COUNT,
+  );
+
+  const cellTextCache = new WeakMap<Item, string[]>();
+
+  function cellTexts(item: Item): string[] {
+    const cached = cellTextCache.get(item);
+    if (cached) return cached;
+    const cells = [
+      formatReleaseMonth(item.release_date),
+      formatContext(item.max_input_tokens),
+      tableInputCell(item),
+      tableOutputCell(item),
+      tableCacheReadCell(item),
+      tableCacheWriteCell(item),
+    ];
+    cellTextCache.set(item, cells);
+    return cells;
+  }
+
+  function scheduleViewUpdate() {
+    if (destroyed || viewFrame) return;
+    viewFrame = requestAnimationFrame(updateView);
+  }
+
+  function updateView() {
+    viewFrame = 0;
+    if (window.innerWidth !== measuredWidth) {
+      measuredWidth = window.innerWidth;
+      rowHeights = new Map();
+      detailHeights = new Map();
+    }
+    if (!rowsTop) return;
+    const top = rowsTop.getBoundingClientRect().top;
+    viewTop = -top - window.innerHeight;
+    viewBottom = 2 * window.innerHeight - top;
+  }
+
+  const rowHeightObserver = new ResizeObserver((entries) => {
+    let changed = false;
+    for (const entry of entries) {
+      const { name, detailOf } = (entry.target as HTMLElement).dataset;
+      const height =
+        entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      const heights = name ? rowHeights : detailHeights;
+      const key = name ?? detailOf;
+      if (!key || !height || heights.get(key) === height) continue;
+      heights.set(key, height);
+      if (name) typicalRowHeight = height;
+      changed = true;
+    }
+    if (changed) {
+      rowHeights = rowHeights;
+      detailHeights = detailHeights;
+    }
+  });
+
+  function measureRowHeight(node: HTMLElement) {
+    rowHeightObserver.observe(node);
+    return { destroy: () => rowHeightObserver.unobserve(node) };
+  }
+
+  afterUpdate(scheduleViewUpdate);
+
+  $: if (searcher) {
+    activeSearch = {
+      query: sanitizeSearchQuery(query),
+      filters: {
+        provider: selectedProvider,
+        minInputTokens: maxInputTokens ?? null,
+        minOutputTokens: maxOutputTokens ?? null,
+        freeOnly: freeOnly || intent.freeOnly,
+        output,
+        inputs,
+        capabilities,
+        regions,
+      },
+    };
+    analyticsRevision = queryAnalytics.begin();
+    const ready = searcher.search(activeSearch.query, activeSearch.filters);
+    searching = ready === null;
+    if (ready) {
+      matches = ready.items;
+      hiddenCount = ready.hiddenCount;
+      queryAnalytics.settle(analyticsRevision, { ...activeSearch, resultsCount: ready.items.length, hiddenCount: ready.hiddenCount });
     }
   }
 
-  function copyToClipboard(text: string) {
+  $: if (matches) {
+    results = sortResults(matches.map((item, refIndex) => ({ item, refIndex })));
+    loading = false;
+  }
+
+  function copyToClipboard(text: string, what: string, model: string) {
+    track("Copied", { what, model, query });
     navigator.clipboard.writeText(text).then(() => {
       copiedModel = text;
       setTimeout(() => { copiedModel = ""; }, 1500);
@@ -247,21 +514,28 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   }
 
   function toggleRow(name: string) {
+    const position = results.findIndex((r) => r.item.name === name);
+    const item = results[position]?.item;
+    const props = { model: name, provider: item?.litellm_provider, mode: item?.mode, query, position: position + 1, results_count: results.length };
     if (expandedRows.has(name)) {
       expandedRows.delete(name);
+      track("Model Collapsed", props);
     } else {
       expandedRows.add(name);
+      track("Model Expanded", props);
     }
     expandedRows = expandedRows;
   }
 
   function handleSort(column: string) {
-    if (sortColumn === column) {
+    if (sortApplied && sortColumn === column) {
       sortDirection = sortDirection === "asc" ? "desc" : "asc";
     } else {
       sortColumn = column;
-      sortDirection = "asc";
+      sortDirection = column === "released" ? "desc" : "asc";
     }
+    userSorted = true;
+    track("Sort Changed", { column: sortColumn, direction: sortDirection, query });
     applySorting();
   }
 
@@ -297,28 +571,20 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     }
   }
 
-  function applySorting() {
-    if (!sortColumn) return;
-    const sorted = [...results].sort((a, b) => {
+  function sortResults(list: ResultItem[]): ResultItem[] {
+    if (!sortColumn || (query && !userSorted)) return list;
+    return [...list].sort((a, b) => {
+      if (sortColumn === "released") {
+        return compareReleaseDates(a.item.release_date, b.item.release_date, sortDirection);
+      }
       const aVal = getSortValue(a.item, sortColumn);
       const bVal = getSortValue(b.item, sortColumn);
       return sortDirection === "asc" ? aVal - bVal : bVal - aVal;
     });
-    results = sorted;
   }
 
-  /** Coerce a max_input/output_tokens field to a finite number for filtering.
-   *  Accepts JS numbers and numeric strings (catalog payloads sometimes encode
-   *  limits as strings); returns null for non-numeric values. */
-  function tokenLimitValue(v: unknown): number | null {
-    if (typeof v === "number") return Number.isFinite(v) ? v : null;
-    if (typeof v === "string") {
-      const trimmed = v.trim();
-      if (trimmed === "") return null;
-      const n = Number(trimmed);
-      return Number.isFinite(n) ? n : null;
-    }
-    return null;
+  function applySorting() {
+    results = sortResults(results);
   }
 
   function formatDetailTokenField(v: unknown): string {
@@ -368,70 +634,44 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     return labels[mode] || mode;
   }
 
-  function filterResults(
-    query: string,
-    selectedProvider: string,
-    maxInputTokens: number | null,
-    maxOutputTokens: number | null,
-  ) {
-    if (index) {
-      let filteredResults: Item[];
-
-      const allItems = index["_docs"] as Item[];
-
-      filteredResults = allItems.filter((item) => {
-        const providerOk =
-          !selectedProvider || item.litellm_provider === selectedProvider;
-        const inputLimit = tokenLimitValue(item.max_input_tokens);
-        const outputLimit = tokenLimitValue(item.max_output_tokens);
-        const inputOk =
-          maxInputTokens === null ||
-          (inputLimit !== null && inputLimit >= maxInputTokens);
-        const outputOk =
-          maxOutputTokens === null ||
-          (outputLimit !== null && outputLimit >= maxOutputTokens);
-        return providerOk && inputOk && outputOk;
-      });
-
-      if (query) {
-        const filteredIndex = new Fuse(filteredResults, {
-          threshold: 0.3,
-          keys: [
-            {
-              name: "name",
-              weight: 1.5,
-            },
-            "mode",
-            "litellm_provider",
-          ],
-        });
-
-        const searchResults = filteredIndex.search(query);
-        filteredResults = searchResults.map((result) => result.item);
-      }
-
-      results = filteredResults.map((item, refIndex) => ({ item, refIndex }));
-      loading = false;
-
-      if (sortColumn) applySorting();
-
-      trackSearchDebounced(query, selectedProvider, results.length);
-    }
-  }
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window
+  on:keydown={handleKeydown}
+  on:scroll={scheduleViewUpdate}
+  on:resize={scheduleViewUpdate}
+  on:beforeprint={() => (renderAllRows = true)}
+  on:afterprint={() => (renderAllRows = false)}
+/>
 
-<main class="container">
+<main class="container" class:compact>
+  {#if compact}
+    <PageHero id="models" title="MODELS" description="Find pricing, context, and capabilities.">
+      <CatalogQuickStart />
+    </PageHero>
+    <nav class="catalog-views segmented-tabs" aria-label="Model views">
+      <a href="/" aria-current="page">All models</a>
+      <a href="/new-models">What's new</a>
+      <a href="/deprecated-models">Deprecated</a>
+    </nav>
+  {:else}
   <!-- Hero Section -->
   <div class="hero">
     <div class="hero-badge">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-      Open-source AI Gateway — 27K+ GitHub Stars
+      {#if $buildInfo?.stars}
+        Open-source AI Gateway · {formatStars($buildInfo.stars)} GitHub stars
+      {:else}
+        Open-source AI Gateway on GitHub
+      {/if}
     </div>
     <h1 class="hero-title">The Most Comprehensive<br/>AI Model Catalog</h1>
     <p class="hero-subtitle">
-      Compare pricing, context windows, and features for <strong>2,600+ models</strong> across <strong>140+ providers</strong>. Powered by LiteLLM's open-source model database.
+      {#if $buildInfo}
+        Compare pricing, context windows, and features for <strong>{$buildInfo.models.toLocaleString()} models</strong> across <strong>{$buildInfo.providers} providers</strong>. Powered by LiteLLM's open-source price file, updated several times a day.
+      {:else}
+        Compare pricing, context windows, and features across every model and provider LiteLLM supports. Powered by LiteLLM's open-source price file.
+      {/if}
     </p>
     
     <div class="cta-buttons">
@@ -455,73 +695,44 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
         Read the Docs
       </a>
     </div>
+
+    <QuickStartBox />
   </div>
 
   <!-- Trust Logos -->
   <div class="trust-section">
     <p class="trust-label">Trusted by leading teams</p>
     <div class="trust-logos">
-      <img class="trust-logo-img" src="https://github.com/user-attachments/assets/f7296d4f-9fbd-460d-9d05-e4df31697c4b" alt="Stripe" height="28" />
-      <img class="trust-logo-img" src="https://github.com/user-attachments/assets/caf270a2-5aee-45c4-8222-41a2070c4f19" alt="Google ADK" height="28" />
-      <img class="trust-logo-img" src="https://github.com/user-attachments/assets/0be4bd8a-7cfa-48d3-9090-f415fe948280" alt="Greptile" height="28" />
-      <img class="trust-logo-img" src="https://github.com/user-attachments/assets/a6150c4c-149e-4cae-888b-8b92be6e003f" alt="OpenHands" height="28" />
-      <span class="trust-logo-text">Netflix</span>
-      <img class="trust-logo-img" src="https://github.com/user-attachments/assets/c02f7be0-8c2e-4d27-aea7-7c024bfaebc0" alt="OpenAI Agents SDK" height="28" />
-      <img class="trust-logo-img trust-logo-svg" src="https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/adobe-text.svg" alt="Adobe" height="28" />
-      <span class="trust-logo-text trust-logo-icon">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.381-.008.008 5.352 0 11.971V12c0 6.64 5.359 12 12 12 6.64 0 12-5.36 12-12 0-6.641-5.36-12-12-12zm0 20.801c-4.846.015-8.786-3.904-8.801-8.75V12c-.014-4.846 3.904-8.786 8.75-8.801H12c4.847-.014 8.786 3.904 8.801 8.75V12c.015 4.847-3.904 8.786-8.75 8.801H12zm5.44-11.76c0 1.359-1.12 2.479-2.481 2.479-1.366-.007-2.472-1.113-2.479-2.479 0-1.361 1.12-2.481 2.479-2.481 1.361 0 2.481 1.12 2.481 2.481zm0 5.919c0 1.36-1.12 2.48-2.481 2.48-1.367-.008-2.473-1.114-2.479-2.48 0-1.359 1.12-2.479 2.479-2.479 1.361-.001 2.481 1.12 2.481 2.479zm-5.919 0c0 1.36-1.12 2.48-2.479 2.48-1.368-.007-2.475-1.113-2.481-2.48 0-1.359 1.12-2.479 2.481-2.479 1.358-.001 2.479 1.12 2.479 2.479zm0-5.919c0 1.359-1.12 2.479-2.479 2.479-1.367-.007-2.475-1.112-2.481-2.479 0-1.361 1.12-2.481 2.481-2.481 1.358 0 2.479 1.12 2.479 2.481z"/></svg>
-        Twilio
-      </span>
-      <span class="trust-logo-text trust-logo-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="12"/><text x="12" y="16.5" text-anchor="middle" fill="white" font-size="13" font-weight="700" font-family="Arial,sans-serif">Z</text></svg>
-        Zurich
-      </span>
-      <img class="trust-logo-img trust-logo-svg" src="https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@latest/icons/zapier-text.svg" alt="Zapier" height="28" />
-      <span class="trust-logo-text">Rocket Money</span>
-      <span class="trust-logo-text" style="font-style: italic;">Lemonade</span>
-      <span class="trust-logo-text trust-logo-icon">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.47 6.07a6.26 6.26 0 00-3.24-3.47A6.04 6.04 0 0011.32 2c-3.36 0-6.2 2.76-6.2 6.36a7.1 7.1 0 001.65 4.52L12 22l5.24-9.12a7.1 7.1 0 001.64-4.52c0-.77-.14-1.54-.41-2.29zM12 11.13a2.89 2.89 0 110-5.78 2.89 2.89 0 010 5.78z"/></svg>
-        The Weather Company
-      </span>
-      <span class="trust-logo-text" style="font-weight: 300; letter-spacing: 0.15em;">samsara</span>
+      <img class="trust-logo-img" src="/logos/netflix.svg" alt="Netflix" height="28" />
+      <img class="trust-logo-img" src="/logos/nvidia.svg" alt="NVIDIA" height="28" />
+      <img class="trust-logo-img" src="/logos/ibm.svg" alt="IBM" height="28" />
+      <img class="trust-logo-img" src="/logos/sap.svg" alt="SAP" height="28" />
+      <img class="trust-logo-img" src="/logos/att.png" alt="AT&amp;T" height="28" />
+      <img class="trust-logo-img" src="/logos/cloudera.svg" alt="Cloudera" height="28" />
+      <img class="trust-logo-img" src="/logos/twilio.svg" alt="Twilio" height="28" />
+      <img class="trust-logo-img" src="/logos/okta.svg" alt="Okta" height="28" />
+      <img class="trust-logo-img" src="/logos/zurich.svg" alt="Zurich" height="28" />
+      <img class="trust-logo-img" src="/logos/lemonade.svg" alt="Lemonade" height="28" />
     </div>
   </div>
 
-  <!-- Search and Filters -->
-  <div class="search-section">
-    <div class="search-bar-container">
-      <div class="search-input-wrapper">
-        <svg class="search-icon" width="18" height="18" viewBox="0 0 20 20" fill="none">
-          <circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M12.5 12.5L16.5 16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        <input
-          id="query"
-          bind:this={searchInput}
-          bind:value={query}
-          on:focus={() => { searchFocused = true; }}
-          on:blur={() => { searchFocused = false; }}
-          type="text"
-          autocomplete="off"
-          name="query"
-          aria-label="Search models"
-          placeholder="Search models... (e.g., gpt-4o, claude-3.5, gemini)"
-          class="search-input"
-        />
-        {#if query}
-          <button class="search-clear" on:click={() => { query = ""; }} type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          </button>
-        {/if}
-        {#if !query && !searchFocused}
-          <kbd class="search-shortcut">⌘K</kbd>
-        {/if}
-      </div>
-      
-      <ProviderDropdown bind:selectedProvider {providers} />
-    </div>
+  <CatalogStats />
+  {/if}
 
-    <div class="filters-row">
+  <div class="catalog-layout">
+    <aside class="catalog-sidebar" aria-label="Model filters">
+      <details class="filter-panel" bind:open={filtersOpen}>
+        <summary>Filters <span>⌄</span></summary>
+        <div class="sidebar-filter-content">
+          <section class="filter-block"><h2>Input modalities</h2><span class="filter-help">Must support all selected</span>
+            {#each inputOptions as input}<label class="sidebar-check"><input type="checkbox" bind:group={inputs} value={input} /><span>{input === "file" ? "File / PDF" : input[0].toUpperCase() + input.slice(1)}</span></label>{/each}
+          </section>
+          <section class="filter-block"><h2>Provider</h2><ProviderDropdown bind:selectedProvider {providers} /></section>
+          {#if regionOptions.length}<section class="filter-block"><h2>Hosting region</h2><span class="filter-help">Hosted in any selected region</span>
+            {#each regionOptions as region}<label class="sidebar-check"><input type="checkbox" bind:group={regions} value={region.key} /><span>{region.label}</span></label>{/each}
+            <span class="filter-help region-note">Only listings whose region LiteLLM reports, such as Bedrock, Azure, and Vertex AI regional deployments.</span>
+          </section>{/if}
+          <section class="filter-block"><h2>Context</h2>    <div class="filters-row">
       <div class="filter-group">
         <label for="maxInputTokens">Min Input Tokens</label>
         <input
@@ -544,17 +755,89 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
           class="filter-input"
         />
       </div>
+    </div></section>
+          <section class="filter-block"><h2>Pricing</h2><label class="sidebar-check"><input type="checkbox" bind:checked={freeOnly} /><span>Zero listed price</span></label></section>
+          <section class="filter-block"><h2>Capabilities</h2><span class="filter-help">Must support all selected</span>
+            {#each capabilityOptions.slice(0, 8) as capability}<label class="sidebar-check"><input type="checkbox" bind:group={capabilities} value={capability.key} /><span>{capability.label}</span></label>{/each}
+            {#if capabilityOptions.length > 8}<details class="more-capabilities" on:toggle={(event) => { if (event.currentTarget.open) track("Catalog Capabilities Expanded"); }}>
+              <summary>{capabilityOptions.length - 8} more capabilities{extraCapabilityCount ? ` · ${extraCapabilityCount} selected` : ""}</summary>
+              <div>{#each capabilityOptions.slice(8) as capability}<label class="sidebar-check"><input type="checkbox" bind:group={capabilities} value={capability.key} /><span>{capability.label}</span></label>{/each}</div>
+            </details>{/if}
+          </section>
+          <p class="filter-help">Filters use reported capabilities. Unreported capabilities are not matched.</p>
+          <button class="sidebar-clear" on:click={clearFilters}>Reset filters</button>
+        </div>
+      </details>
+    </aside>
+    <div class="catalog-results">
+  <!-- Search and Filters -->
+  <div class="search-section">
+    <div class="search-bar-container">
+      <div class="search-input-wrapper">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 20 20" fill="none">
+          <circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M12.5 12.5L16.5 16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <input
+          id="query"
+          bind:this={searchInput}
+          bind:value={query}
+          on:focus={() => { searchFocused = true; }}
+          on:blur={() => { searchFocused = false; }}
+          on:keydown={(event) => { if (event.key === "Enter") queryAnalytics.enter(); }}
+          type="text"
+          autocomplete="off"
+          name="query"
+          aria-label="Search models"
+          placeholder="Search models, providers, or free pricing"
+          class="search-input"
+        />
+        {#if query}
+          <button class="search-clear" on:click={() => { query = ""; }} type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        {/if}
+        {#if !query && !searchFocused}
+          <kbd class="search-shortcut">⌘K</kbd>
+        {/if}
+      </div>
+      <button class="hf-ask-ai catalog-ask-ai" type="button" aria-expanded={aiOpen} aria-controls="models-ai-chat" on:click={() => { track("AI Entry Clicked", { source: "catalog_search" }); dispatch("askai"); }}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8l-4 3v-3a2 2 0 0 1-2-2V7a3 3 0 0 1 3-3Z"/><path d="M6 8h7M6 11h4"/></svg>
+        Ask AI
+      </button>
+    </div>
+
+    {#if intent.title}
+      <div class="search-intent">
+        <div><strong>{intent.title}</strong><p>{intent.description}</p></div>
+        {#if intent.href}<a href={intent.href}>{intent.linkLabel} ↗</a>{/if}
+      </div>
+    {/if}
+
+    <div class="output-tabs" aria-label="Output modality">
+      <span>Output</span>
+      {#each outputTabs as tab}<button class:active={output === tab.value} aria-pressed={output === tab.value} on:click={() => output = tab.value}>{tab.label}</button>{/each}
     </div>
 
     {#if !loading}
       <div class="results-meta">
-        <span class="results-count">{results.length.toLocaleString()} models</span>
-        {#if query || selectedProvider || maxInputTokens || maxOutputTokens}
-          <button class="clear-filters" on:click={() => { query = ""; selectedProvider = ""; maxInputTokens = null; maxOutputTokens = null; }}>
-            Clear all filters
-          </button>
-        {/if}
+        <span class="results-count" aria-live="polite">{searching ? "Searching…" : results.length.toLocaleString() + (results.length === 1 ? " model" : " models")}</span>
+        <div class="results-meta-right">
+          {#if query || selectedProvider || maxInputTokens != null || maxOutputTokens != null || freeOnly || output || inputs.length || capabilities.length || regions.length}
+            <button class="clear-filters" on:click={() => { query = ""; clearFilters(); }}>
+              Clear all filters
+            </button>
+          {/if}
+          <button class="clear-filters" disabled={refreshing} on:click={() => { track("Catalog Refreshed"); refreshCatalog(true); }}>{refreshing ? "Refreshing…" : "Refresh catalog"}</button>
+          <a class="results-credit" href="https://models.dev" target="_blank" rel="noopener noreferrer">Names and release dates via models.dev</a>
+        </div>
       </div>
+      {#if query.trim() && !searching && hiddenCount > 0}
+        <div class="hidden-matches" role="status"><span>{hiddenCount.toLocaleString()} more matching models are hidden by your filters.</span><button on:click={clearFilters}>Clear filters</button></div>
+      {/if}
+      {#if freeOnly && !intent.freeOnly}<p class="search-note">Explicit zero prices only. Unknown prices are excluded; hosting and other charges may still apply.</p>{/if}
+      {#if catalogFetchedAt}<p class="search-note">Catalog fetched at {new Date(catalogFetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</p>{/if}
+      {#if refreshError}<p class="search-note" role="alert">{refreshError}</p>{/if}
     {/if}
   </div>
 
@@ -579,18 +862,22 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
       </div>
     </div>
   {:else}
-    {#if query != "" && results.length < 12}
+    {#if query.trim() && !searching && results.length === 0 && intent.modelSearch !== false && hiddenCount === 0}
       <div class="add-model-section">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-        <a href={getIssueUrlForAdd(query)}>Can't find your model? Request it on GitHub</a>
+        <span>No models are listed for “{query.trim()}”.</span>
+        <button on:click={requestModel}>Request this model ↗</button>
       </div>
     {/if}
 
     <div class="table-container">
-      <table>
+      <table aria-rowcount={rowNumbers[results.length] + 1} aria-busy={searching}>
         <thead>
-          <tr>
+          <tr aria-rowindex="1">
             <th class="th-model">Model</th>
+            <th class="th-sortable" on:click={() => handleSort("released")}>
+              Released
+              <span class="sort-icon" class:active={sortApplied && sortColumn === "released"} class:desc={sortApplied && sortColumn === "released" && sortDirection === "desc"}>↑</span>
+            </th>
             <th class="th-sortable" on:click={() => handleSort("context")}>
               Context
               <span class="sort-icon" class:active={sortColumn === "context"} class:desc={sortColumn === "context" && sortDirection === "desc"}>↑</span>
@@ -613,20 +900,51 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
             </th>
           </tr>
         </thead>
+        <tbody class="column-sizer" aria-hidden="true" bind:this={rowsTop}>
+          <tr>
+            <td class="model-name"></td>
+            <td class="released-cell">{sizerCells[0]}</td>
+            <td class="context-cell">{sizerCells[1]}</td>
+            <td class="cost-cell">{sizerCells[2]}</td>
+            <td class="cost-cell">{sizerCells[3]}</td>
+            <td class="cost-cell td-hide-mobile">{sizerCells[4]}</td>
+            <td class="cost-cell td-hide-mobile">{sizerCells[5]}</td>
+          </tr>
+        </tbody>
         <tbody>
-          {#each results as { item } (item.name)}
+          {#if rowsAbovePx > 0}
+            <tr class="row-spacer rows-above" aria-hidden="true">
+              <td colspan="7" style:height="{rowsAbovePx}px"></td>
+            </tr>
+          {/if}
+          {#each shownResults as { item }, shownIndex (item.name)}
             {@const name = item.name}
             {@const mode = item.mode}
             {@const litellm_provider = item.litellm_provider}
+            {@const providerDisplayName = getProviderDisplayName(modelProviderId(litellm_provider, name))}
             {@const max_input_tokens = item.max_input_tokens}
             {@const max_output_tokens = item.max_output_tokens}
+            {@const rowNumber = rowNumbers[shownStart + shownIndex] + 2}
             <tr
               class="model-row"
               class:expanded={expandedRows.has(name)}
+              aria-rowindex={rowNumber}
+              data-name={name}
+              use:measureRowHeight
               on:click={() => toggleRow(name)}
             >
               <td class="model-name">
                 <div class="model-info">
+                  <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-noninteractive-element-interactions -->
+                  <label class="compare-check" title={!compareNames.includes(name) && compareFull ? `You can compare up to ${COMPARE_MAX} models` : "Select to compare"} on:click|stopPropagation>
+                    <input
+                      type="checkbox"
+                      aria-label={`Compare ${item.display_name}`}
+                      checked={compareNames.includes(name)}
+                      disabled={!compareNames.includes(name) && compareFull}
+                      on:change={() => toggleCompareModel(name, "row")}
+                    />
+                  </label>
                   <svg class="expand-icon" class:expanded={expandedRows.has(name)} width="14" height="14" viewBox="0 0 16 16" fill="none">
                     <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
@@ -634,11 +952,14 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                     {#if getProviderLogo(litellm_provider)}
                       <img 
                         src={getProviderLogo(litellm_provider)} 
-                        alt={litellm_provider}
+                        alt={providerDisplayName}
                         class="provider-logo-img"
                         on:error={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          e.currentTarget.nextElementSibling.style.display = 'flex';
+                          const image = e.currentTarget;
+                          if (!(image instanceof HTMLImageElement)) return;
+                          image.style.display = 'none';
+                          const fallback = image.nextElementSibling;
+                          if (fallback instanceof HTMLElement) fallback.style.display = 'flex';
                         }}
                       />
                       <div class="provider-initial" style="display: none;">
@@ -651,14 +972,23 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                     {/if}
                   </div>
                   <div class="model-name-group">
-                    <span class="model-title" title={getDisplayModelName(name, litellm_provider)}>{getDisplayModelName(name, litellm_provider)}</span>
-                    {#if mode}
-                      <span class="mode-badge">{getModeLabel(mode)}</span>
-                    {/if}
+                    <div class="model-title-row">
+                      {#if modelPages[name]}
+                        <a
+                          class="model-title model-page-link"
+                          href={`/models/${modelPages[name]}`}
+                          title={`${item.display_name} pricing and providers`}
+                          on:click|stopPropagation
+                        >{item.display_name}</a>
+                      {:else}
+                        <span class="model-title" title={item.display_name}>{item.display_name}</span>
+                      {/if}
+                    </div>
+                    <span class="model-provider">{providerDisplayName}</span>
                   </div>
                   <button
                     class="copy-button"
-                    on:click|stopPropagation={() => copyToClipboard(getDisplayModelName(name, litellm_provider))}
+                    on:click|stopPropagation={() => copyToClipboard(getDisplayModelName(name, litellm_provider), "model_name", name)}
                     title="Copy model name"
                     type="button"
                   >
@@ -673,6 +1003,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                   </button>
                 </div>
               </td>
+              <td class="released-cell">{formatReleaseMonth(item.release_date)}</td>
               <td class="context-cell">{formatContext(max_input_tokens)}</td>
               <td class="cost-cell">{tableInputCell(item)}</td>
               <td class="cost-cell">{tableOutputCell(item)}</td>
@@ -680,8 +1011,16 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
               <td class="cost-cell td-hide-mobile">{tableCacheWriteCell(item)}</td>
             </tr>
             {#if expandedRows.has(name)}
-              <tr class="expanded-content" transition:fly={{ y: -10, duration: 200 }}>
-                <td colspan="6">
+              {@const voice = getVoiceUsage(item)}
+              {@const usage = getModelUsage(item)}
+              <tr
+                class="expanded-content"
+                aria-rowindex={rowNumber + 1}
+                data-detail-of={name}
+                use:measureRowHeight
+                transition:fly={{ y: -10, duration: 200 }}
+              >
+                <td colspan="7">
                   <div class="detail-panel">
                     <div class="detail-grid">
                       <div class="detail-section">
@@ -731,8 +1070,12 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                         <h4 class="detail-heading">Model Info</h4>
                         <div class="info-rows">
                           <div class="info-row">
+                            <span class="info-label">Model ID</span>
+                            <code class="info-value model-api-id">{getDisplayModelName(name, litellm_provider)}</code>
+                          </div>
+                          <div class="info-row">
                             <span class="info-label">Provider</span>
-                            <span class="info-value">{litellm_provider || "—"}</span>
+                            <span class="info-value">{providerDisplayName}</span>
                           </div>
                           <div class="info-row">
                             <span class="info-label">Mode</span>
@@ -745,6 +1088,10 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                           <div class="info-row">
                             <span class="info-label">Max Output</span>
                             <span class="info-value">{formatDetailTokenField(max_output_tokens)}</span>
+                          </div>
+                          <div class="info-row">
+                            <span class="info-label">Released</span>
+                            <span class="info-value">{formatReleaseDate(item.release_date)}</span>
                           </div>
                         </div>
                       </div>
@@ -777,6 +1124,29 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                       {/if}
                     </div>
 
+                    {#if voice}
+                      {@const snippet = getVoiceWebSocketSnippet(voice, name, name)}
+                      <div class="detail-code-section">
+                        <div class="code-header-row voice-code-header">
+                          <span>{voice.endpoint ? "WebSocket" : "Voice"}</span>
+                          <a href={voice.guide} target="_blank" rel="noopener noreferrer" on:click|stopPropagation>Voice setup guide</a>
+                          {#if snippet}
+                            <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(snippet, "websocket_snippet", name)}>
+                              {copiedModel === snippet ? "Copied!" : "Copy"}
+                            </button>
+                          {/if}
+                        </div>
+                        {#if snippet}
+                          <p class="voice-code-note">Connect to <code>{voice.endpoint}</code>. Set the proxy model alias to <code>{name}</code> in your config and set <code>LITELLM_API_KEY</code> to a LiteLLM proxy key.</p>
+                          <pre class="code-snippet"><code>{snippet}</code></pre>
+                        {:else if voice.endpoint}
+                          <p class="voice-code-note">Connect to <code>{voice.endpoint}</code> over WebSocket.</p>
+                        {/if}
+                      </div>
+                    {:else if usage.example}
+                    {@const model = getDisplayModelName(name, litellm_provider)}
+                    {@const sdk = getLiteLLmSdkSnippet(usage.example, model)}
+                    {@const curl = getLiteLLmProxyCurlSnippet(usage.endpoint, usage.example, model)}
                     <!-- Code snippet with tabs -->
                     <div class="detail-code-section">
                       <div class="code-header-row">
@@ -784,30 +1154,38 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
                           <button
                             class="code-tab"
                             class:active={!codeTabStates[name] || codeTabStates[name] === "sdk"}
-                            on:click|stopPropagation={() => { codeTabStates[name] = "sdk"; codeTabStates = codeTabStates; }}
+                            on:click|stopPropagation={() => { codeTabStates[name] = "sdk"; codeTabStates = codeTabStates; track("Code Tab Changed", { tab: "sdk", model: name }); }}
                           >Python SDK</button>
                           <button
                             class="code-tab"
                             class:active={codeTabStates[name] === "proxy"}
-                            on:click|stopPropagation={() => { codeTabStates[name] = "proxy"; codeTabStates = codeTabStates; }}
+                            on:click|stopPropagation={() => { codeTabStates[name] = "proxy"; codeTabStates = codeTabStates; track("Code Tab Changed", { tab: "proxy", model: name }); }}
                           >AI Gateway (Proxy)</button>
                         </div>
                         {#if !codeTabStates[name] || codeTabStates[name] === "sdk"}
-                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(getLiteLLmSdkSnippet(mode, getDisplayModelName(name, litellm_provider)))}>
-                            {copiedModel.includes("from litellm") ? "Copied!" : "Copy"}
+                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(sdk, "sdk_snippet", name)}>
+                            {copiedModel === sdk ? "Copied!" : "Copy"}
                           </button>
                         {:else}
-                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(getLiteLLmProxyCurlSnippet(mode, getDisplayModelName(name, litellm_provider)))}>
-                            {copiedModel.includes("curl") ? "Copied!" : "Copy"}
+                          <button class="copy-code-btn" on:click|stopPropagation={() => copyToClipboard(curl, "proxy_snippet", name)}>
+                            {copiedModel === curl ? "Copied!" : "Copy"}
                           </button>
                         {/if}
                       </div>
                       {#if !codeTabStates[name] || codeTabStates[name] === "sdk"}
-                        <pre class="code-snippet"><code>{@html getLiteLLmSdkSnippetHtml(mode, getDisplayModelName(name, litellm_provider))}</code></pre>
+                        <pre class="code-snippet"><code>{@html highlightSnippet(sdk, "python")}</code></pre>
                       {:else}
-                        <pre class="code-snippet"><code>{@html getLiteLLmProxyCurlSnippetHtml(mode, getDisplayModelName(name, litellm_provider))}</code></pre>
+                        <pre class="code-snippet"><code>{#if usage.endpoint === "/v1/chat/completions"}<span class="code-comment"># Start proxy: litellm --model {model}</span>{"\n\n"}{/if}{@html highlightSnippet(curl, "curl")}</code></pre>
                       {/if}
                     </div>
+                    {:else}
+                      <div class="detail-code-section">
+                        <div class="code-header-row voice-code-header">
+                          {#if usage.endpoint}<code>{usage.endpoint}</code>{/if}
+                          <a href={usage.guide} target="_blank" rel="noopener noreferrer" on:click|stopPropagation>API documentation</a>
+                        </div>
+                      </div>
+                    {/if}
 
                     <!-- Actions -->
                     <div class="detail-actions">
@@ -821,17 +1199,137 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
               </tr>
             {/if}
           {/each}
+          {#if rowsBelowPx > 0}
+            <tr class="row-spacer" aria-hidden="true">
+              <td colspan="7" style:height="{rowsBelowPx}px"></td>
+            </tr>
+          {/if}
         </tbody>
       </table>
     </div>
+  {/if}
+    </div>
+  </div>
+  {#if compareNames.length > 0}
+    <div class="compare-bar" role="region" aria-label="Models selected to compare">
+      <div class="compare-chips">
+        {#each compareModels as item (item.name)}
+          <span class="compare-chip" title={item.name}>
+            <span>{item.display_name}</span>
+            <button type="button" aria-label={`Remove ${item.display_name} from comparison`} on:click={() => toggleCompareModel(item.name, "bar")}>×</button>
+          </span>
+        {/each}
+      </div>
+      <span class="compare-hint" aria-live="polite">
+        {compareModels.length < COMPARE_MIN ? `Select ${COMPARE_MIN} to ${COMPARE_MAX} models` : compareFull ? `${COMPARE_MAX} of ${COMPARE_MAX} selected` : `${compareModels.length} selected, up to ${COMPARE_MAX}`}
+      </span>
+      <button class="clear-filters" type="button" on:click={clearCompare}>Clear</button>
+      <button class="compare-button" type="button" disabled={compareModels.length < COMPARE_MIN} on:click={openCompare}>Compare</button>
+    </div>
+  {/if}
+  {#if compareOpen && compareModels.length >= COMPARE_MIN}
+    <CompareModels models={compareModels} {modelPages} on:close={closeCompare} on:remove={(event) => toggleCompareModel(event.detail.name, "dialog")} />
   {/if}
 </main>
 
 <style>
   .container {
-    background-color: var(--bg-color);
     color: var(--text-color);
   }
+
+  .compact {
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: 0 var(--page-gutter) 48px;
+  }
+
+  .compact .search-section, .compact .table-container { max-width: none; padding: 0; }
+  .compact .search-bar-container { margin-bottom: 16px; }
+  .compact .search-input, .compact .filter-input, .compact table,
+  .compact .search-shortcut { border-radius: var(--control-radius); }
+  .compact .filter-group label, .compact th, .compact .results-count {
+    font-family: "DM Sans", sans-serif;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .compact .filter-group label { font-size: 11px; font-weight: 500; }
+  .compact .filters-row { max-width: 640px; }
+  .compact .filter-input { padding: 8px 12px; font-size: 12px; }
+  .compact .search-input { padding-top: 12px; padding-bottom: 12px; font-size: 14px; }
+  .compact .table-container { margin-top: 16px; }
+  .compact th { padding: 14px 16px; font-weight: 500; font-size: 11px; background: transparent; }
+  .compact thead { background: transparent; }
+  .compact .model-row { height: 66px; }
+  .compact .model-name, .compact .th-model { width: 38%; min-width: 300px; }
+  .compact .context-cell, .compact .cost-cell, .compact .released-cell { font-family: "DM Sans", sans-serif; font-size: 13px; font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .compact .results-count { font-size: 12px; font-weight: 400; }
+  .compact .model-info { gap: 12px; }
+  .compact .model-name-group { gap: 3px; flex: 1; }
+  .compact td { padding: 12px 16px; }
+  .compact .provider-avatar { width: 30px; height: 30px; padding: 2px; background: #fff; border: 0; border-radius: 4px; }
+  .compact .model-title-row { gap: 0; }
+  .compact .model-title { font-family: "DM Sans", sans-serif; font-size: 14px; font-weight: 500; white-space: nowrap; line-height: 1.4; letter-spacing: 0; }
+  .model-provider { font-family: "DM Sans", sans-serif; font-size: 11px; font-weight: 400; color: var(--muted-color); line-height: 1.3; letter-spacing: 0; }
+  .model-api-id { overflow-wrap: anywhere; word-break: break-word; font-size: 11px; }
+  .search-intent, .hidden-matches { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; border-top: 1px solid var(--border-color); }
+  .search-intent { margin-bottom: 16px; }
+  .search-intent strong { font-size: 14px; }
+  .search-intent p, .search-note { font-size: 12px; color: var(--muted-color); margin: 5px 0 0; }
+  .search-intent a, .hidden-matches button, .add-model-section button { white-space: nowrap; background: transparent; border: 0; color: var(--text-color); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  .hidden-matches { font-size: 12px; }
+  .compact .filters-row { grid-template-columns: 1fr 1fr auto; }
+  @media (max-width: 560px) { .search-intent, .hidden-matches { align-items: flex-start; flex-direction: column; gap: 8px; } .compact .filters-row { grid-template-columns: 1fr 1fr; } }
+  .compact .provider-logo-img { filter: none; }
+
+  @media (min-width: 1600px) {
+    .compact { padding-inline: var(--page-gutter); }
+  }
+  @media (max-width: 1180px) {
+    .compact { padding-inline: var(--page-gutter); }
+  }
+  @media (max-width: 760px) {
+    .compact { padding: 0 var(--page-gutter) 28px; }
+    .compact .search-input-wrapper { width: 100%; }
+    .compact .search-bar-container { align-items: stretch; }
+    .compact .filters-row { grid-template-columns: 1fr 1fr; }
+    .compact td, .compact th { padding: 10px; }
+    .compact .model-name, .compact .th-model { min-width: 260px; }
+  }
+
+
+  .catalog-layout { display: grid; grid-template-columns: 218px minmax(0, 1fr); gap: 34px; align-items: start; padding-top: 24px; }
+  .catalog-results { min-width: 0; }
+  .catalog-sidebar { padding-right: 26px; border-right: 1px solid var(--border-color); }
+  .filter-panel > summary { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; list-style: none; padding-bottom: 20px; }
+  .filter-panel > summary::-webkit-details-marker { display: none; }
+  .filter-panel > summary span { display: none; }
+  .filter-block { padding: 0 0 22px; margin-bottom: 22px; border-bottom: 1px solid var(--border-color); }
+  .filter-block h2 { font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 600; margin: 0 0 12px; }
+  .filter-help { display: block; color: var(--muted-color); font-size: 11px; line-height: 1.5; margin-bottom: 10px; }
+  .sidebar-check { display: flex; align-items: center; gap: 10px; margin: 11px 0; font-size: 12px; cursor: pointer; }
+  .region-note { margin: 12px 0 0; }
+  .sidebar-check input { accent-color: var(--text-color); width: 14px; height: 14px; flex-shrink: 0; }
+  .more-capabilities summary { cursor: pointer; font-size: 12px; color: var(--muted-color); margin-top: 14px; }
+  .more-capabilities > div { max-height: 280px; overflow-y: auto; scrollbar-gutter: stable; }
+  .sidebar-clear { background: transparent; border: 0; padding: 0; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; color: var(--muted-color); }
+  .compact .catalog-sidebar .filters-row { display: flex; flex-direction: column; gap: 14px; }
+  .compact .catalog-sidebar :global(.provider-dropdown) { width: 100%; min-width: 0; }
+  .compact .catalog-sidebar .filter-input { width: 100%; }
+  .output-tabs { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; padding: 6px 0 18px; border-bottom: 1px solid var(--border-color); }
+  .output-tabs > span { font-family: "DM Sans", sans-serif; font-size: 11px; letter-spacing: 0; color: var(--muted-color); margin-right: 9px; }
+  .output-tabs button { background: transparent; border: 1px solid transparent; color: var(--muted-color); padding: 7px 12px; font-size: 12px; }
+  .output-tabs button.active { border-color: var(--border-color-strong); color: var(--text-color); background: var(--bg-secondary); }
+  .output-tabs button:hover { color: var(--text-color); border-color: var(--border-color); }
+  .compact .search-input-wrapper { flex: 1; }
+  @media (max-width: 1099px) {
+    .catalog-layout { grid-template-columns: 1fr; gap: 20px; padding-top: 22px; }
+    .catalog-sidebar { padding: 0; border: 1px solid var(--border-color); }
+    .filter-panel > summary { padding: 12px 16px; cursor: pointer; }
+    .filter-panel > summary span { display: inline; }
+    .sidebar-filter-content { padding: 4px 16px 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .filter-block { margin-bottom: 0; }
+  }
+  @media (max-width: 560px) { .output-tabs { gap: 4px; } .output-tabs button { padding: 7px 9px; } .results-meta { gap: 8px; flex-wrap: wrap; } .results-meta-right { flex-wrap: wrap; gap: 12px; } }
 
   /* Hero Section */
   .hero {
@@ -862,11 +1360,11 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
 
   .hero-title {
     font-size: 3.25rem;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.1;
     margin: 0 0 1.25rem 0;
     color: var(--text-color);
-    letter-spacing: -0.04em;
+    letter-spacing: -0.035em;
   }
 
   .hero-subtitle {
@@ -898,16 +1396,16 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     padding: 0.75rem 1.5rem;
     font-size: 0.9375rem;
     font-weight: 600;
-    border-radius: 10px;
+    border-radius: var(--surface-radius);
     text-decoration: none;
     transition: all 0.15s ease;
     border: 1px solid transparent;
   }
 
   .btn-primary {
-    background-color: var(--text-color);
-    color: var(--bg-color);
-    border-color: var(--text-color);
+    background-color: var(--litellm-primary);
+    color: var(--litellm-on-primary);
+    border-color: var(--litellm-primary);
   }
 
   .btn-primary:hover {
@@ -965,58 +1463,18 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     filter: grayscale(0%);
   }
 
-  @media (prefers-color-scheme: dark) {
-    .trust-logo-img {
-      filter: grayscale(100%) brightness(2);
-      opacity: 0.5;
-    }
-    .trust-logo-img:hover {
-      filter: grayscale(0%) brightness(1.2);
-      opacity: 0.9;
-    }
+  :global([data-theme="dark"]) .trust-logo-img {
+    filter: grayscale(100%) invert(1);
+    opacity: 0.5;
   }
-
-  .trust-logo-text {
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--border-color-strong);
-    letter-spacing: 0.04em;
-  }
-
-  .trust-logo-icon {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-
-  .trust-logo-icon svg {
-    flex-shrink: 0;
-  }
-
-  .trust-logo-svg {
-    filter: brightness(0);
-    opacity: 0.45;
-  }
-
-  .trust-logo-svg:hover {
-    filter: brightness(0);
-    opacity: 0.8;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .trust-logo-svg {
-      filter: brightness(0) invert(1);
-      opacity: 0.5;
-    }
-    .trust-logo-svg:hover {
-      filter: brightness(0) invert(1);
-      opacity: 0.9;
-    }
+  :global([data-theme="dark"]) .trust-logo-img:hover {
+    filter: none;
+    opacity: 0.9;
   }
 
   /* Search Section */
   .search-section {
-    max-width: 1400px;
+    max-width: var(--page-width);
     margin: 0 auto;
     padding: 0 2rem;
   }
@@ -1028,9 +1486,14 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     align-items: center;
   }
 
+  .catalog-ask-ai { height: 44px; min-width: 156px; padding: 0 24px; font-size: 14px; flex-shrink: 0; }
+  .catalog-ask-ai svg { width: 19px; height: 19px; }
+  @media (max-width: 640px) { .catalog-ask-ai { min-width: 104px; padding: 0 14px; font-size: 13px; } }
+
   .search-input-wrapper {
     position: relative;
     flex: 1;
+    min-width: 0;
   }
 
   .search-icon {
@@ -1047,7 +1510,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     padding: 0.75rem 2.5rem 0.75rem 2.75rem;
     font-size: 0.9375rem;
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--surface-radius);
     background-color: var(--bg-color);
     color: var(--text-color);
     transition: all 0.15s ease;
@@ -1060,7 +1523,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .search-input:focus {
     outline: none;
     border-color: var(--litellm-primary);
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.08);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
 
   .search-input::placeholder { color: var(--muted-color); }
@@ -1127,7 +1590,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     padding: 0.625rem 0.875rem;
     font-size: 0.9375rem;
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--surface-radius);
     background-color: var(--bg-color);
     color: var(--text-color);
     transition: all 0.15s ease;
@@ -1140,7 +1603,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .filter-input:focus {
     outline: none;
     border-color: var(--litellm-primary);
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.08);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
 
   .filter-input::placeholder { color: var(--muted-color); }
@@ -1173,34 +1636,26 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
 
   /* Add Model Section */
   .add-model-section {
-    max-width: 1400px;
+    max-width: var(--page-width);
     margin: 0.75rem auto;
     padding: 0.75rem 1.25rem;
     margin-left: 2rem;
     margin-right: 2rem;
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--surface-radius);
     display: flex;
     align-items: center;
     gap: 0.5rem;
   }
 
-  .add-model-section svg { color: var(--litellm-primary); flex-shrink: 0; }
 
-  .add-model-section a {
-    color: var(--litellm-primary);
-    text-decoration: none;
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
 
-  .add-model-section a:hover { text-decoration: underline; }
 
   /* Table */
   .table-container {
     margin: 1rem auto 4rem;
-    max-width: 1400px;
+    max-width: var(--page-width);
     padding: 0 2rem;
     overflow-x: auto;
   }
@@ -1209,7 +1664,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     width: 100%;
     border-collapse: collapse;
     background: var(--card-bg);
-    border-radius: 12px;
+    border-radius: var(--surface-radius);
     border: 1px solid var(--border-color);
     overflow: hidden;
   }
@@ -1277,6 +1732,10 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   }
   tbody tr.model-row.expanded { background-color: var(--bg-secondary); }
   tbody tr.model-row:last-child { border-bottom: none; }
+  .column-sizer tr { visibility: collapse; border: none; }
+  .column-sizer td { padding-top: 0; padding-bottom: 0; line-height: 0; }
+  .row-spacer td { padding: 0; border: none; }
+  tr.rows-above { border-bottom: 1px solid var(--border-color); }
 
   tbody tr.expanded-content { border-bottom: 1px solid var(--border-color); }
   tbody tr.expanded-content td { padding: 0; }
@@ -1288,9 +1747,18 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     color: var(--text-color);
   }
 
+  /* A fixed share keeps long ids (bedrock_mantle/us-gov-west-1/...) from
+     stretching the column; they truncate, with the full id in the tooltip.
+     max-width: 0 lets the cell shrink below its longest unbroken text. */
   .model-name {
     font-weight: 500;
     min-width: 280px;
+    width: 35%;
+    max-width: 0;
+  }
+
+  .th-model {
+    width: 35%;
   }
 
   .model-info {
@@ -1300,6 +1768,39 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     flex-wrap: nowrap;
     min-width: 0;
     min-height: 32px;
+  }
+
+  .compare-check { display: flex; align-items: center; flex-shrink: 0; padding: 6px 2px; margin: -6px 0; cursor: pointer; }
+  .compare-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--litellm-primary); cursor: pointer; }
+  .compare-check input:disabled { cursor: not-allowed; }
+  .compare-bar {
+    position: sticky;
+    bottom: 16px;
+    width: fit-content;
+    margin: 16px auto 0;
+    z-index: 34;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100vw - 24px);
+    padding: 10px 12px 10px 14px;
+    border: 1px solid var(--border-color-strong);
+    border-radius: 10px;
+    background: var(--bg-color);
+    box-shadow: 0 12px 40px #0003;
+  }
+  .compare-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .compare-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--bg-tertiary); font-size: 0.8125rem; color: var(--text-color); }
+  .compare-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .compare-chip button { border: 0; background: none; color: var(--muted-color); font-size: 15px; line-height: 1; padding: 0 4px; cursor: pointer; }
+  .compare-chip button:hover { color: var(--text-color); }
+  .compare-hint { font-size: 0.8125rem; color: var(--muted-color); white-space: nowrap; }
+  .compare-button { padding: 7px 16px; border: 0; border-radius: 6px; background: var(--litellm-primary); color: #fff; font-size: 0.875rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .compare-button:disabled { opacity: 0.45; cursor: not-allowed; }
+  @media (max-width: 640px) {
+    .compare-bar { bottom: 12px; width: auto; margin-inline: 12px; flex-wrap: wrap; }
+    .compare-chips { flex-basis: 100%; }
+    .compare-hint { margin-right: auto; }
   }
 
   .expand-icon {
@@ -1368,6 +1869,13 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
 
   .model-name-group {
     display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .model-title-row {
+    display: flex;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
@@ -1375,10 +1883,18 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     flex-wrap: nowrap;
   }
 
+  .model-page-link {
+    color: inherit;
+  }
+
+  .model-page-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
   .model-title {
-    font-family: 'JetBrains Mono', 'Menlo', monospace;
-    font-size: 0.8125rem;
-    font-weight: 500;
+    font-size: 0.875rem;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1386,21 +1902,30 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     min-width: 0;
   }
 
-  .mode-badge {
-    font-size: 0.625rem;
-    font-weight: 600;
-    padding: 0.125rem 0.375rem;
-    background: var(--bg-tertiary);
-    color: var(--muted-color);
-    border-radius: 4px;
+
+  .released-cell {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
     white-space: nowrap;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    flex-shrink: 0;
-    max-width: 110px;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
+
+  .results-meta-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .results-credit {
+    font-size: 0.75rem;
+    color: var(--muted-color);
+    text-decoration: none;
+  }
+
+  .results-credit:hover {
+    color: var(--text-secondary);
+    text-decoration: underline;
+  }
+
 
   .context-cell {
     font-weight: 600;
@@ -1527,7 +2052,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--text-color);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'IBM Plex Mono', monospace;
     text-align: right;
     overflow-wrap: anywhere;
     word-break: break-word;
@@ -1570,6 +2095,22 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
 
   .code-header-row .detail-heading { margin: 0; }
 
+  .voice-code-header {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .voice-code-header .copy-code-btn { margin-left: auto; }
+
+  .voice-code-note {
+    margin: 0;
+    padding: 0.75rem 1rem 0;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
   .code-tabs {
     display: flex;
     gap: 0;
@@ -1598,7 +2139,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .code-tab.active {
     background: var(--litellm-primary);
     border-color: var(--litellm-primary);
-    color: white;
+    color: var(--litellm-on-primary);
   }
 
   .code-tab:hover:not(.active) {
@@ -1616,7 +2157,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     font-weight: 600;
     padding: 0.25rem 0.625rem;
     background: var(--litellm-primary);
-    color: white;
+    color: var(--litellm-on-primary);
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -1627,7 +2168,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
   .code-snippet {
     margin: 0;
     padding: 1rem;
-    font-family: 'JetBrains Mono', 'Menlo', monospace;
+    font-family: 'IBM Plex Mono', 'Menlo', monospace;
     font-size: 0.8125rem;
     line-height: 1.6;
     overflow-x: auto;
@@ -1643,24 +2184,11 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
 
   /* {@html} snippets are not scoped — use :global so .code-kw / .code-str apply */
   .code-snippet :global(.code-kw) {
-    color: #8b5cf6;
+    color: var(--code-keyword);
   }
   .code-snippet :global(.code-str) {
-    color: #10b981;
+    color: var(--code-string);
   }
-  .code-snippet :global(.code-comment) {
-    color: var(--muted-color);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .code-snippet :global(.code-kw) {
-      color: #a78bfa;
-    }
-    .code-snippet :global(.code-str) {
-      color: #34d399;
-    }
-  }
-
   .detail-actions {
     display: flex;
     gap: 1rem;
@@ -1686,7 +2214,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     padding: 1rem 1.25rem;
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--surface-radius);
     color: var(--text-color);
     font-size: 0.875rem;
   }
@@ -1703,7 +2231,7 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     gap: 1px;
     background: var(--border-color);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--surface-radius);
     overflow: hidden;
   }
 
@@ -1759,7 +2287,6 @@ We also need to update [${RESOURCE_BACKUP_NAME}](https://github.com/${REPO_FULL_
     .model-title { font-size: 0.9375rem; }
     .trust-logos { gap: 1.25rem; }
     .trust-logo-img { height: 22px; }
-    .trust-logo-text { font-size: 0.9375rem; }
     .detail-grid { grid-template-columns: 1fr; gap: 1rem; }
 
     /* Detail panel: shrink section headings and pricing values so they

@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { track } from "./analytics";
   import { onMount } from "svelte";
+  import PageHero from "./PageHero.svelte";
 
   interface Guide {
     title: string;
     description: string;
     url: string;
-    date: string;
+    date?: string;
     version: string;
     tags: string[];
   }
@@ -35,7 +37,9 @@
       loading = true;
       error = null;
 
-      const response = await fetch(INDEX_URL);
+      // The site's own list (docs tutorials plus the cookbook index, built by scripts/seo/cookbook.ts); the raw index if it's missing, as in dev.
+      let response = await fetch("/cookbook.json").catch(() => null);
+      if (!response?.ok || !(response.headers.get("content-type") ?? "").includes("json")) response = await fetch(INDEX_URL);
       if (!response.ok) {
         throw new Error(`Failed to fetch guides: ${response.statusText}`);
       }
@@ -48,7 +52,8 @@
         guides = [data];
       }
 
-      guides = guides.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      guides = guides.map((guide) => ({ ...guide, description: typeof guide.description === "string" && guide.description !== "undefined" ? guide.description : "", tags: Array.isArray(guide.tags) ? guide.tags : [] }));
+      guides = guides.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 
       loading = false;
     } catch (err) {
@@ -58,9 +63,6 @@
     }
   }
 
-  function openGuide(guide: Guide) {
-    window.open(guide.url, '_blank', 'noopener,noreferrer');
-  }
 
   function formatDate(dateString: string): string {
     const date = new Date(dateString);
@@ -85,6 +87,7 @@
   }
 
   function openSubmitModal() {
+    track("Guide Submit Form Opened");
     showSubmitModal = true;
     submitSuccess = false;
     submitError = null;
@@ -132,9 +135,7 @@
         timestamp: new Date().toISOString()
       };
 
-      console.log("Submitting guide to webhook:", guide);
-
-      const response = await fetch(WEBHOOK_URL, {
+      await fetch(WEBHOOK_URL, {
         method: "POST",
         mode: "no-cors",
         headers: {
@@ -143,14 +144,11 @@
         body: JSON.stringify(guide),
       });
 
-      console.log("Webhook response:", response);
-
       submitSuccess = true;
+      track("Guide Submitted");
       submitLoading = false;
 
-      setTimeout(() => {
-        closeSubmitModal();
-      }, 2000);
+
     } catch (err) {
       console.error("Error submitting guide:", err);
       submitError = err instanceof Error ? err.message : "Failed to submit guide";
@@ -163,6 +161,9 @@
   });
 </script>
 
+<div class="hf-hero-wrap">
+  <PageHero id="cookbook" title="COOKBOOK" description="Practical guides for your next integration." />
+</div>
 <div class="cookbook-container">
   {#if loading}
     <div class="loading-state">
@@ -177,14 +178,7 @@
     </div>
   {:else}
     <div class="guides-header">
-      <div class="header-badge">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-        {guides.length} guides available
-      </div>
-      <h1>AI Tool Guides</h1>
-      <p class="guides-subtitle">
-        Learn how to integrate LiteLLM with popular AI tools and coding assistants
-      </p>
+      <span class="guides-count">{guides.length} guides</span>
       <button class="submit-guide-button" on:click={openSubmitModal}>
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="8" y1="3" x2="8" y2="13"></line><line x1="3" y1="8" x2="13" y2="8"></line></svg>
         Submit Your Guide
@@ -198,13 +192,13 @@
     {:else}
       <div class="guides-grid">
         {#each guides as guide, i}
-          <div class="guide-card" on:click={() => openGuide(guide)} on:keydown={(e) => e.key === 'Enter' && openGuide(guide)} role="button" tabindex="0">
+          <a class="guide-card" href={guide.url} target="_blank" rel="noopener noreferrer">
             <div class="guide-card-content">
               <h2 class="guide-title">{guide.title}</h2>
-              <p class="guide-description">{guide.description}</p>
+              {#if guide.description}<p class="guide-description">{guide.description}</p>{/if}
             </div>
             <div class="guide-footer">
-              <span class="guide-date" title={formatDate(guide.date)}>{getRelativeDate(guide.date)}</span>
+              {#if guide.date}<span class="guide-date" title={formatDate(guide.date)}>{getRelativeDate(guide.date)}</span>{/if}
               <div class="guide-tags-preview">
                 {#each guide.tags.slice(0, 2) as tag}
                   <span class="tag-small">{tag}</span>
@@ -214,7 +208,7 @@
                 {/if}
               </div>
             </div>
-          </div>
+          </a>
         {/each}
       </div>
     {/if}
@@ -230,16 +224,16 @@
             <h2>Submit Your Guide</h2>
             <p class="subtitle">Share your LiteLLM integration guide with the community</p>
           </div>
-          <button class="close-button" on:click={closeSubmitModal} type="button">
+          <button class="close-button" aria-label="Close guide form" on:click={closeSubmitModal} type="button">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
           </button>
         </div>
 
         {#if submitSuccess}
           <div class="success-message">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            <h3>Guide Submitted!</h3>
-            <p>Thank you for your contribution. We'll review it shortly.</p>
+            <h3>Submission sent</h3>
+            <p>Your submission was sent, but delivery could not be confirmed.</p>
+            <button class="btn btn-secondary" on:click={closeSubmitModal}>Done</button>
           </div>
         {:else}
           <form on:submit|preventDefault={submitGuide}>
@@ -289,7 +283,7 @@
 
 <style>
   .cookbook-container {
-    max-width: 1400px; margin: 0 auto; padding: 2rem;
+    max-width: var(--page-width); margin: 0 auto; padding: 0 var(--page-gutter) 40px;
     min-height: calc(100vh - 200px);
   }
 
@@ -314,41 +308,25 @@
 
   .retry-button {
     padding: 0.625rem 1.25rem; background: var(--litellm-primary);
-    color: white; border: none; border-radius: 8px; font-weight: 600;
+    color: var(--litellm-on-primary); border: none; border-radius: 8px; font-weight: 600;
     cursor: pointer;
   }
 
-  .guides-header { text-align: center; margin-bottom: 2.5rem; }
-
-  .header-badge {
-    display: inline-flex; align-items: center; gap: 0.5rem;
-    padding: 0.375rem 1rem; background: var(--bg-secondary);
-    border: 1px solid var(--border-color); border-radius: 100px;
-    font-size: 0.8125rem; font-weight: 500; color: var(--muted-color);
-    margin-bottom: 1.25rem;
+  .guides-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    border-top: 1px solid var(--hf-line); padding-top: 24px; margin-bottom: 24px;
   }
-
-  .header-badge svg { color: var(--litellm-primary); }
-
-  .guides-header h1 {
-    font-size: 2.25rem; font-weight: 800; color: var(--text-color);
-    margin-bottom: 0.5rem; letter-spacing: -0.03em;
-  }
-
-  .guides-subtitle {
-    font-size: 1.0625rem; color: var(--muted-color); margin-bottom: 1.5rem;
-  }
+  .guides-count { font: 11px 'IBM Plex Mono', monospace; color: var(--hf-muted); }
 
   .submit-guide-button {
     display: inline-flex; align-items: center; gap: 0.375rem;
     padding: 0.625rem 1.25rem; background: var(--litellm-primary);
-    color: white; border: none; border-radius: 8px; font-weight: 600;
+    color: var(--litellm-on-primary); border: none; border-radius: var(--control-radius); font-weight: 600;
     font-size: 0.875rem; cursor: pointer; transition: all 0.15s;
   }
 
   .submit-guide-button:hover {
-    background: var(--litellm-dark); transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(99,102,241,0.3);
+    background: var(--litellm-dark);
   }
 
   .guides-grid {
@@ -356,14 +334,14 @@
   }
 
   .guide-card {
+    text-decoration: none; color: inherit;
     background: var(--card-bg); border: 1px solid var(--border-color);
-    border-radius: 10px; padding: 1.25rem; cursor: pointer;
+    border-radius: var(--surface-radius); padding: 1.25rem; cursor: pointer;
     transition: all 0.15s ease; display: flex; flex-direction: column;
   }
 
   .guide-card:hover {
-    border-color: var(--litellm-primary); transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    border-color: var(--litellm-primary); background: var(--bg-secondary);
   }
 
   .guide-card:focus { outline: 2px solid var(--litellm-primary); outline-offset: 2px; }
@@ -394,7 +372,7 @@
     font-weight: 600;
   }
 
-  .tag-more { background: var(--litellm-primary); color: white; }
+  .tag-more { background: var(--litellm-primary); color: var(--litellm-on-primary); }
 
   /* Modal */
   .modal-backdrop {
@@ -407,7 +385,7 @@
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
   .modal-content {
-    background: var(--bg-color); border-radius: 14px; max-width: 600px;
+    background: var(--bg-color); border-radius: var(--surface-radius); max-width: 600px;
     width: 100%; max-height: 90vh; overflow-y: auto;
     box-shadow: 0 20px 40px rgba(0,0,0,0.15); animation: slideUp 0.3s ease;
   }
@@ -458,19 +436,18 @@
 
   .form-group input:focus, .form-group textarea:focus {
     outline: none; border-color: var(--litellm-primary);
-    box-shadow: 0 0 0 3px rgba(99,102,241,0.08);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
 
   .form-group input::placeholder, .form-group textarea::placeholder { color: var(--muted-color); }
 
   .error-message {
-    padding: 0.75rem 1rem; background: #fef2f2; border: 1px solid #fecaca;
-    border-radius: 8px; color: #dc2626; font-size: 0.875rem; margin-bottom: 1rem;
+    padding: 0.75rem 1rem; background: var(--error-bg); border: 1px solid var(--error-border);
+    border-radius: 8px; color: var(--error-color); font-size: 0.875rem; margin-bottom: 1rem;
   }
 
   .success-message { padding: 3rem 2rem; text-align: center; }
-  .success-message svg { margin: 0 auto 1rem; display: block; }
-  .success-message h3 { margin: 0 0 0.5rem 0; font-size: 1.25rem; font-weight: 700; color: #10b981; }
+  .success-message h3 { margin: 0 0 0.5rem 0; font-size: 1.25rem; font-weight: 600; color: var(--text-color); }
   .success-message p { margin: 0; color: var(--muted-color); }
 
   .form-actions {
@@ -485,7 +462,7 @@
 
   .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-  .btn-primary { background: var(--litellm-primary); color: white; }
+  .btn-primary { background: var(--litellm-primary); color: var(--litellm-on-primary); }
   .btn-primary:hover:not(:disabled) { background: var(--litellm-dark); }
 
   .btn-secondary {
@@ -496,12 +473,14 @@
 
   .empty-state { text-align: center; padding: 4rem 2rem; color: var(--muted-color); }
 
+  @media (max-width: 1100px) { .cookbook-container { padding-inline: var(--page-gutter); } }
+
   @media (max-width: 768px) {
-    .cookbook-container { padding: 1rem; }
-    .guides-header h1 { font-size: 1.75rem; }
+    .cookbook-container { padding: 0 var(--page-gutter) 32px; }
     .guides-grid { grid-template-columns: 1fr; }
     .form-row { grid-template-columns: 1fr; }
     .form-actions { flex-direction: column-reverse; }
     .btn { width: 100%; text-align: center; }
   }
+  @media (max-width: 560px) { .cookbook-container { padding-inline: var(--page-gutter); } }
 </style>

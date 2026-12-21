@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Regenerated on every build from catalog history
+public/changelog.json
