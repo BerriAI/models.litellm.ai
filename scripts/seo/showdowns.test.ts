@@ -25,6 +25,14 @@ describe("showdowns", () => {
     expect(showdownList([])).toBe("");
   });
 
+  it("describes Wildfire results without reusing Blind Rally's car metrics", () => {
+    const wildfire = SHOWDOWNS.find((s) => s.slug === "2026-12-21-wildfire")!;
+    const body = showdownBody(wildfire);
+    expect(body).toContain("<th>Houses saved</th>");
+    expect(body).toContain("<th>Acres burned</th>");
+    expect(body).not.toContain("the distance where the car stopped");
+  });
+
   it("tracks showdown pages under their own kind", () => {
     expect(pageKind("/showdowns/2026-12-13-blind-rally")).toBe("showdown");
     expect(pageKind("/showdowns")).toBe("showdowns");
