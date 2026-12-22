@@ -32,5 +32,59 @@
         "note": "Finished all three attempts with three different cars."
       }
     ]
+  },
+  {
+    "slug": "2026-12-22-lightshow",
+    "date": "2026-12-22",
+    "title": "LIGHTSHOW",
+    "blurb": "We asked six models to fly 200 simulated drones through a sphere, a trefoil knot, a double heart and the digits 2027.",
+    "summary": "Six models received the same flight rules and four sets of coordinates for a New Year's Eve drone show. The task was to write one Python function to fly 200 simulated drones through the shapes and back to their launch pads in 65 seconds.",
+    "method": "Models got no simulator or feedback before submitting. LiteLLM checked speed and acceleration every quarter second and checked separation throughout each step. Both drones left the show if they came within 0.78 m of each other. Formation fidelity compares live drone positions and target coordinates using nearest-point distances in both directions throughout the hold. The index-order and seeded-shuffle controls used eased straight paths. These are single runs, with a 12-second sandbox CPU budget and a 600-second provider deadline.",
+    "video": "/showdown-media/2026-12-22-lightshow/lightshow.mp4",
+    "poster": "/showdown-media/2026-12-22-lightshow/poster.jpg",
+    "videoCaption": "A target preview and clips from the simulated flights. The film shows the double heart and 2027 finale for model entries, and lift-off for the index-order control.",
+    "columns": ["2027 fidelity", "At pads / 200", "Collision pairs"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["100%", "200", "0"],
+        "note": "Used minimum-distance assignment and trajectory repair. All four formations reached 100% fidelity and all 200 drones returned."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["Unscored", "Unscored", "Unscored"],
+        "note": "Returned a Python submission, but it did not complete in the sandbox."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["99.73%", "196", "2"],
+        "note": "Reached 100% fidelity on the first three formations. Four drones did not return to their pads."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["100%", "200", "0"],
+        "note": "Used minimum-distance assignment and smoothed trajectories. All four formations reached 100% fidelity and all 200 drones returned."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["Unscored", "Unscored", "Unscored"],
+        "note": "The provider request reached the 600-second deadline without a submission."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["0%", "200", "0"],
+        "note": "The submitted plan kept every drone on its launch pad for the full show."
+      },
+      {
+        "model": "Index-order baseline",
+        "cells": ["69.94%", "30", "88"],
+        "note": "Assigned points in the order provided in the spec and used eased straight paths."
+      },
+      {
+        "model": "Seeded shuffle",
+        "cells": ["71.48%", "32", "84"],
+        "note": "Shuffled each set of points with seed 2027 and used the same eased straight paths."
+      }
+    ]
   }
 ]
