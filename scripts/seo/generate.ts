@@ -27,7 +27,7 @@ import { llmsTxt, robotsTxt, rssFeed, sitemapIndex, urlset, type SitemapEntry } 
 import { escapeHtml as esc, int, longDate, monthYear, shortDate, tokensShort, usd, usdShort } from "./format";
 import { assignSlugs, catalogSlugs, groupCostMap, type CostMap, type Overrides } from "./group";
 import { calculatorBody, type CalcModel } from "./html";
-import { showdownBody, showdownHubBody, SHOWDOWN_HUB_JS, SHOWDOWN_PAGE_JS } from "./showdowns";
+import { showdownBody, SHOWDOWN_PAGE_JS } from "./showdowns";
 import { SHOWDOWNS, showdownPath } from "../../src/showdowns";
 import { CALC_JS, CALCULATOR_PAGE_JS, onCalculator } from "./calculator";
 import { newModelsHubBody, newModelsMonthBody, rankingBody, rankingHubBody, type NewModelRow, type RankRow } from "./html";
@@ -39,7 +39,7 @@ import { benchmarksFor, latestBenchmarkDate, loadBenchmarks, type BenchmarkData 
 import { breadcrumb, compareGraph, listGraph, modelGraph, siteNodes, webPage } from "./jsonld";
 import { loadCookbook } from "./cookbook";
 import { fetchBytes, fetchText } from "./fetch";
-import { benchmarksPage, cookbookPage, guardrailsPage, homePage, providersPage, searchPage, type AppPage, type CookbookGuide, type Guardrail } from "./app-pages";
+import { benchmarkDetailPages, benchmarksPage, cookbookPage, guardrailsPage, homePage, providersPage, searchPage, type AppPage, type CookbookGuide, type Guardrail } from "./app-pages";
 import { loadPreviousManifest, type Manifest } from "./manifest";
 import { compareMarkdown, modelMarkdown, newModelsMarkdown, rankingMarkdown } from "./markdown";
 import { compareCard, copyCardFonts, modelCard, providerCard, writeCard } from "./og";
@@ -734,27 +734,11 @@ ${cheapestOnProvider(h.name, list)}
     );
   }
 
-  // /showdowns is a grid of cards; each opens that showdown's own page.
-  if (SHOWDOWNS.length) {
-    const title = "Model Showdowns | LiteLLM";
-    const description = "Experiments LiteLLM runs on new AI models, each with a video and the results.";
-    write(
-      "showdowns.html",
-      layout({
-        title,
-        description,
-        path: "/showdowns",
-        body: showdownHubBody(SHOWDOWNS),
-        jsonLd: listGraph("/showdowns", title, description, SHOWDOWNS[0].date, [{ name: "Showdowns", path: "/showdowns" }], SHOWDOWNS.map((s) => ({ name: s.title, path: showdownPath(s.slug) }))),
-        image: writeCard(OUT, "pages", "showdowns", { kicker: "LiteLLM", title: "Model showdowns", subtitle: "Experiments on new models, with video", stats: [{ value: int(SHOWDOWNS.length), label: SHOWDOWNS.length === 1 ? "showdown" : "showdowns" }] }),
-        script: SHOWDOWN_HUB_JS,
-      }),
-    );
-  }
+  // Showdowns are listed on /benchmarks; each one has its own page.
   for (const s of SHOWDOWNS) {
     const title = `${s.title}: Model Showdown, ${longDate(s.date)} | LiteLLM`;
     const description = s.summary.length > 165 ? `${s.summary.slice(0, 162)}...` : s.summary;
-    const crumbs = [{ name: "Home", path: "/" }, { name: "Showdowns", path: "/showdowns" }, { name: s.title, path: showdownPath(s.slug) }];
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Benchmarks", path: "/benchmarks" }, { name: s.title, path: showdownPath(s.slug) }];
     write(
       `showdowns/${s.slug}.html`,
       layout({
@@ -850,8 +834,18 @@ ${cheapestOnProvider(h.name, list)}
       title: PAGE_TITLES.benchmarks,
       description: "Compare published model quality, coding success and cost efficiency. Find providers and pricing, or explore the separate LiteLLM coding pilot.",
       card: { kicker: "LiteLLM benchmarks", title: "AI model benchmarks", subtitle: "Quality, coding and cost efficiency", stats: [] },
-      page: benchmarksPage(discoveryBenchmarks, JSON.parse(readFileSync(path.resolve("public/benchmarks/results.json"), "utf8"))),
+      page: benchmarksPage(discoveryBenchmarks),
     });
+    // Each benchmark on /benchmarks opens its own page.
+    for (const b of benchmarkDetailPages(discoveryBenchmarks, JSON.parse(readFileSync(path.resolve("public/benchmarks/results.json"), "utf8")))) {
+      routes.push({
+        path: b.path,
+        title: `${b.title} | LiteLLM Benchmarks`,
+        description: `${b.detail}.`,
+        card: { kicker: "LiteLLM benchmarks", title: b.title, subtitle: b.detail, stats: [] },
+        page: b.page,
+      });
+    }
     for (const r of routes) {
       const id = r.path === "/" ? "home" : r.path.slice(1);
       const lastmod = r.page.lastmod ?? BUILD_DATE;
@@ -861,7 +855,7 @@ ${cheapestOnProvider(h.name, list)}
       };
       write(
         r.path === "/" ? "index.html" : `${id}.html`,
-        appShell(appHtml, { path: r.path, title: r.title, description: r.description, image: writeCard(OUT, "pages", id, r.card), body: r.page.body, jsonLd }),
+        appShell(appHtml, { path: r.path, title: r.title, description: r.description, image: writeCard(OUT, "pages", id.replace(/\//g, "-"), r.card), body: r.page.body, jsonLd }),
       );
       if (r.path !== "/") appEntries.push({ path: r.path, lastmod: r.page.lastmod });
     }
@@ -880,7 +874,6 @@ ${cheapestOnProvider(h.name, list)}
     { path: "/deprecated-models", lastmod: BUILD_DATE },
     { path: "/calculator", lastmod: BUILD_DATE },
     ...appEntries,
-    ...(SHOWDOWNS.length ? [{ path: "/showdowns", lastmod: SHOWDOWNS[0].date }] : []),
     ...SHOWDOWNS.map((s) => ({ path: showdownPath(s.slug), lastmod: s.date })),
   ];
   write("sitemaps/pages.xml", urlset(pageEntries));

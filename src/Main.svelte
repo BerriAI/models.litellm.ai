@@ -80,7 +80,7 @@
   function getTabFromLocation(): Tab {
     const path = window.location.pathname.replace(/\/$/, "") || "/";
     if (path === "/changelog") return "changelog";
-    if (path === "/benchmarks") return "benchmarks";
+    if (path === "/benchmarks" || path.startsWith("/benchmarks/")) return "benchmarks";
     if (path === "/search") return "models";
     if (path === "/providers") return "providers";
     if (path === "/cookbook") return "cookbook";
