@@ -10,7 +10,8 @@ import { escapeHtml as esc, int, longDate } from "./format";
 import { hubProvider, type ProviderSupport } from "./providers";
 import { PROVIDER_DISPLAY_NAMES } from "../../src/providers";
 import { modelPath, providerPath } from "./site";
-import { showdownList } from "./showdowns";
+import { benchmarkIndexList } from "./showdowns";
+import { benchmarkEntries } from "../../src/benchmarkIndex";
 import { SHOWDOWNS } from "../../src/showdowns";
 
 export type Crumb = { name: string; path: string };
@@ -234,10 +235,10 @@ export function benchmarksPage(published: DiscoveryBenchmarkCatalog, pilot: unkn
   return {
     breadcrumbs: crumbs({name: "Benchmarks", path: "/benchmarks"}),
     ...(published.asOf ? {lastmod: published.asOf} : {}),
-    body: `<h1>AI model benchmarks</h1><p>Compare quality, coding, and cost. Then find a provider for your model.</p>
+    body: `<h1>AI model benchmarks</h1><p>Published benchmarks and LiteLLM's own runs. Open one to see the results.</p>
+${benchmarkIndexList(benchmarkEntries(SHOWDOWNS))}
 ${lists.map(list => `<section><h2>${list.title}</h2><p><a href="${list.source}">Benchmark source</a> · ${list.unit}</p><ol>${list.rows.map(row => `<li><a href="/search?q=${encodeURIComponent(row.model.name)}">${esc(row.model.name)} providers and pricing</a>: ${row.value} ${list.unit}${row.model.harness ? ` · ${esc(row.model.harness)}` : ""}</li>`).join("")}</ol></section>`).join("")}
 <p>General quality uses the Epoch Capabilities Index, not a percentage. Coding and value use Terminal-Bench ${esc(published.terminalBenchVersion ?? "4.0")} model-and-agent runs. Costs and success counts come from the same run; missing total costs are excluded. <a href="/discovery/benchmarks.json">Download published results</a>.</p>
-${showdownList(SHOWDOWNS)}
 <section><h2>LiteLLM coding pilot</h2>${pilotPage.body.replace("<h1>Coding agent benchmarks</h1>", "")}</section>`,
   };
 }
