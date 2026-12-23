@@ -10,8 +10,7 @@ import { escapeHtml as esc, int, longDate } from "./format";
 import { hubProvider, type ProviderSupport } from "./providers";
 import { PROVIDER_DISPLAY_NAMES } from "../../src/providers";
 import { modelPath, providerPath } from "./site";
-import { showdownList } from "./showdowns";
-import { SHOWDOWNS } from "../../src/showdowns";
+import { benchmarkEntries, benchmarkPath, PILOT_PAGE, RANKING_PAGES } from "../../src/benchmarkIndex";
 
 export type Crumb = { name: string; path: string };
 
@@ -223,21 +222,61 @@ ${data.message ? `<p>${esc(data.message)}</p>` : ""}
   };
 }
 
-/** Published comparisons and the separately scoped pilot share the /benchmarks route. */
-export function benchmarksPage(published: DiscoveryBenchmarkCatalog, pilot: unknown): AppPage {
-  const pilotPage = codingBenchmarksPage(pilot);
-  const lists = [
-    { title: "General quality", source: EPOCH_URL, unit: "ECI points", rows: rankQuality(published.models, "overall").slice(0, 10).map(row => ({model: row.model, value: row.score.toFixed(1)})) },
-    { title: "Coding", source: TERMINAL_BENCH_URL, unit: "Tasks solved", rows: rankQuality(published.models, "coding").slice(0, 10).map(row => ({model: row.model, value: `${(row.score * 100).toFixed(1)}%`})) },
-    { title: "Value for money", source: TERMINAL_BENCH_URL, unit: "Solved / $100", rows: rankValue(published.models).slice(0, 10).map(row => ({model: row.model, value: (row.solvedPerDollar * 100).toFixed(2)})) },
-  ];
+/** /benchmarks: one list; every benchmark, published or our own, opens its own page. */
+export function benchmarksPage(published: DiscoveryBenchmarkCatalog): AppPage {
   return {
-    breadcrumbs: crumbs({name: "Benchmarks", path: "/benchmarks"}),
-    ...(published.asOf ? {lastmod: published.asOf} : {}),
+    breadcrumbs: crumbs({ name: "Benchmarks", path: "/benchmarks" }),
+    ...(published.asOf ? { lastmod: published.asOf } : {}),
     body: `<h1>AI model benchmarks</h1><p>Compare quality, coding, and cost. Then find a provider for your model.</p>
-${lists.map(list => `<section><h2>${list.title}</h2><p><a href="${list.source}">Benchmark source</a> · ${list.unit}</p><ol>${list.rows.map(row => `<li><a href="/search?q=${encodeURIComponent(row.model.name)}">${esc(row.model.name)} providers and pricing</a>: ${row.value} ${list.unit}${row.model.harness ? ` · ${esc(row.model.harness)}` : ""}</li>`).join("")}</ol></section>`).join("")}
-<p>General quality uses the Epoch Capabilities Index, not a percentage. Coding and value use Terminal-Bench ${esc(published.terminalBenchVersion ?? "4.0")} model-and-agent runs. Costs and success counts come from the same run; missing total costs are excluded. <a href="/discovery/benchmarks.json">Download published results</a>.</p>
-${showdownList(SHOWDOWNS)}
-<section><h2>LiteLLM coding pilot</h2>${pilotPage.body.replace("<h1>Coding agent benchmarks</h1>", "")}</section>`,
+<ul>${benchmarkEntries()
+      .map(
+        (e) =>
+          `<li><a href="${e.href}">${esc(e.title)}</a> (${e.kind})${e.date ? ` · <time datetime="${esc(e.date)}">${longDate(e.date)}</time>` : ""}: ${esc(e.detail)}</li>`,
+      )
+      .join("")}</ul>`,
   };
+}
+
+/** One page per published ranking and the pilot, at /benchmarks/<id>. Showdowns have their own pages under /showdowns/. */
+export function benchmarkDetailPages(published: DiscoveryBenchmarkCatalog, pilot: unknown): { path: string; title: string; detail: string; page: AppPage }[] {
+  const rows = {
+    overall: rankQuality(published.models, "overall").slice(0, 10).map((row) => ({ model: row.model, value: row.score.toFixed(1) })),
+    coding: rankQuality(published.models, "coding").slice(0, 10).map((row) => ({ model: row.model, value: `${(row.score * 100).toFixed(1)}%` })),
+    value: rankValue(published.models).slice(0, 10).map((row) => ({ model: row.model, value: (row.solvedPerDollar * 100).toFixed(2) })),
+  };
+  const meta = {
+    overall: { source: EPOCH_URL, unit: "ECI points", note: "General quality uses the Epoch Capabilities Index, not a percentage." },
+    coding: { source: TERMINAL_BENCH_URL, unit: "Tasks solved", note: `Terminal-Bench ${esc(published.terminalBenchVersion ?? "4.0")} model-and-agent runs.` },
+    value: { source: TERMINAL_BENCH_URL, unit: "Solved / $100", note: `Terminal-Bench ${esc(published.terminalBenchVersion ?? "4.0")} runs. Costs and success counts come from the same run; missing total costs are excluded.` },
+  };
+  const back = `<p><a href="/benchmarks">← All benchmarks</a></p>`;
+  const rankings = RANKING_PAGES.map((r) => {
+    const m = meta[r.ranking];
+    return {
+      path: benchmarkPath(r.id),
+      title: r.title,
+      detail: r.detail,
+      page: {
+        breadcrumbs: crumbs({ name: "Benchmarks", path: "/benchmarks" }, { name: r.title, path: benchmarkPath(r.id) }),
+        ...(published.asOf ? { lastmod: published.asOf } : {}),
+        body: `<h1>${esc(r.title)}</h1><p>${esc(r.detail)}. <a href="${m.source}">Benchmark source</a> · ${m.unit}</p>
+<ol>${rows[r.ranking].map((row) => `<li><a href="/search?q=${encodeURIComponent(row.model.name)}">${esc(row.model.name)} providers and pricing</a>: ${row.value} ${m.unit}${row.model.harness ? ` · ${esc(row.model.harness)}` : ""}</li>`).join("")}</ol>
+<p>${m.note} <a href="/discovery/benchmarks.json">Download published results</a>.</p>${back}`,
+      } satisfies AppPage,
+    };
+  });
+  const pilotPage = codingBenchmarksPage(pilot);
+  return [
+    ...rankings,
+    {
+      path: benchmarkPath(PILOT_PAGE.id),
+      title: PILOT_PAGE.title,
+      detail: PILOT_PAGE.detail,
+      page: {
+        ...pilotPage,
+        breadcrumbs: crumbs({ name: "Benchmarks", path: "/benchmarks" }, { name: PILOT_PAGE.title, path: benchmarkPath(PILOT_PAGE.id) }),
+        body: pilotPage.body.replace("<h1>Coding agent benchmarks</h1>", `<h1>${esc(PILOT_PAGE.title)}</h1>`) + back,
+      },
+    },
+  ];
 }

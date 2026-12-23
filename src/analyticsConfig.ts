@@ -35,6 +35,7 @@ export function pageKind(path: string): string {
   if (first === "new-models") return second ? "new-models-month" : "new-models";
   if (first === "deprecated-models") return second ? "deprecated-models-month" : "deprecated-models";
   if (first === "showdowns") return second ? "showdown" : "showdowns";
+  if (first === "benchmarks") return second ? "benchmark" : "benchmarks";
   return first;
 }
 

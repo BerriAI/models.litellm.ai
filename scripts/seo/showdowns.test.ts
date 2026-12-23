@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SHOWDOWNS, showdownPath } from "../../src/showdowns";
 import { pageKind } from "../../src/analyticsConfig";
-import { showdownBody, showdownList } from "./showdowns";
+import { showdownBody } from "./showdowns";
+import { benchmarkDetail, benchmarkEntries } from "../../src/benchmarkIndex";
 
 describe("showdowns", () => {
   it("gives every row one cell per column", () => {
@@ -18,13 +19,20 @@ describe("showdowns", () => {
   });
 
   it("lists every showdown on /benchmarks and links each page back there", () => {
-    const list = showdownList(SHOWDOWNS);
+    const entries = benchmarkEntries();
     for (const s of SHOWDOWNS) {
-      expect(list).toContain(`href="${showdownPath(s.slug)}"`);
-      expect(showdownBody(s)).toContain('href="/benchmarks#showdowns"');
+      expect(entries.find((e) => e.id === s.slug)?.href).toBe(showdownPath(s.slug));
+      expect(showdownBody(s)).toContain('href="/benchmarks"');
     }
-    expect(list).not.toMatch(/\b(winner|best|better|fastest)\b/i);
-    expect(showdownList([])).toBe("");
+    for (const e of entries) expect(`${e.title} ${e.detail}`).not.toMatch(/\b(winner|best|better|fastest)\b/i);
+  });
+
+  it("maps /benchmarks/<id> to its page and anything else to the list", () => {
+    expect(benchmarkDetail("/benchmarks/quality")?.ranking).toBe("overall");
+    expect(benchmarkDetail("/benchmarks/coding-pilot/")?.kind).toBe("pilot");
+    expect(benchmarkDetail("/benchmarks")).toBeNull();
+    expect(benchmarkDetail("/benchmarks/nope")).toBeNull();
+    expect(pageKind("/benchmarks/coding")).toBe("benchmark");
   });
 
   it("tracks showdown pages under their own kind", () => {

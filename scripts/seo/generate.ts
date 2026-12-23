@@ -39,7 +39,7 @@ import { benchmarksFor, latestBenchmarkDate, loadBenchmarks, type BenchmarkData 
 import { breadcrumb, compareGraph, listGraph, modelGraph, siteNodes, webPage } from "./jsonld";
 import { loadCookbook } from "./cookbook";
 import { fetchBytes, fetchText } from "./fetch";
-import { benchmarksPage, cookbookPage, guardrailsPage, homePage, providersPage, searchPage, type AppPage, type CookbookGuide, type Guardrail } from "./app-pages";
+import { benchmarkDetailPages, benchmarksPage, cookbookPage, guardrailsPage, homePage, providersPage, searchPage, type AppPage, type CookbookGuide, type Guardrail } from "./app-pages";
 import { loadPreviousManifest, type Manifest } from "./manifest";
 import { compareMarkdown, modelMarkdown, newModelsMarkdown, rankingMarkdown } from "./markdown";
 import { compareCard, copyCardFonts, modelCard, providerCard, writeCard } from "./og";
@@ -834,8 +834,18 @@ ${cheapestOnProvider(h.name, list)}
       title: PAGE_TITLES.benchmarks,
       description: "Compare published model quality, coding success and cost efficiency. Find providers and pricing, or explore the separate LiteLLM coding pilot.",
       card: { kicker: "LiteLLM benchmarks", title: "AI model benchmarks", subtitle: "Quality, coding and cost efficiency", stats: [] },
-      page: benchmarksPage(discoveryBenchmarks, JSON.parse(readFileSync(path.resolve("public/benchmarks/results.json"), "utf8"))),
+      page: benchmarksPage(discoveryBenchmarks),
     });
+    // Each benchmark on /benchmarks opens its own page.
+    for (const b of benchmarkDetailPages(discoveryBenchmarks, JSON.parse(readFileSync(path.resolve("public/benchmarks/results.json"), "utf8")))) {
+      routes.push({
+        path: b.path,
+        title: `${b.title} | LiteLLM Benchmarks`,
+        description: `${b.detail}.`,
+        card: { kicker: "LiteLLM benchmarks", title: b.title, subtitle: b.detail, stats: [] },
+        page: b.page,
+      });
+    }
     for (const r of routes) {
       const id = r.path === "/" ? "home" : r.path.slice(1);
       const lastmod = r.page.lastmod ?? BUILD_DATE;
@@ -845,7 +855,7 @@ ${cheapestOnProvider(h.name, list)}
       };
       write(
         r.path === "/" ? "index.html" : `${id}.html`,
-        appShell(appHtml, { path: r.path, title: r.title, description: r.description, image: writeCard(OUT, "pages", id, r.card), body: r.page.body, jsonLd }),
+        appShell(appHtml, { path: r.path, title: r.title, description: r.description, image: writeCard(OUT, "pages", id.replace(/\//g, "-"), r.card), body: r.page.body, jsonLd }),
       );
       if (r.path !== "/") appEntries.push({ path: r.path, lastmod: r.page.lastmod });
     }

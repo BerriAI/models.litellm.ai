@@ -319,9 +319,12 @@ describe("coding benchmark results", () => {
       expect(window.location.pathname).toBe("/benchmarks"),
     );
     expect(document.title).toBe(PAGE_TITLES.benchmarks);
-    document.querySelector<HTMLDetailsElement>(".pilot")!.open = true;
-    document.querySelector(".pilot")!.dispatchEvent(new Event("toggle"));
-    await vi.waitFor(() => expect(chartRows("Quality")).toHaveLength(4));
     expect(link.getAttribute("aria-current")).toBe("page");
+    // The pilot is one entry in the benchmarks list and opens its own page.
+    expect(document.querySelector('a[href="/benchmarks/coding-pilot"]')).not.toBeNull();
+    component.$destroy();
+    window.history.pushState({}, "", "/benchmarks/coding-pilot");
+    component = new Main({ target: document.body });
+    await vi.waitFor(() => expect(chartRows("Quality")).toHaveLength(4));
   });
 });
