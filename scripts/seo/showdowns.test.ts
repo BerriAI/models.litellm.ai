@@ -17,6 +17,13 @@ describe("showdowns", () => {
     }
   });
 
+  it("captions each results table with its own note, or finish times by default", () => {
+    const [s] = SHOWDOWNS;
+    expect(showdownBody({ ...s, tableNote: "Kilometres flown." })).toContain("Kilometres flown.</caption>");
+    const { tableNote: _, ...plain } = s;
+    expect(showdownBody(plain)).toContain("Finish time in seconds, or the distance where the car stopped.</caption>");
+  });
+
   it("links each showdown from /showdowns, and /showdowns from benchmarks", () => {
     const hub = showdownHubBody(SHOWDOWNS);
     for (const s of SHOWDOWNS) expect(hub).toContain(`href="${showdownPath(s.slug)}"`);

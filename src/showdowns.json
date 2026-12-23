@@ -32,5 +32,55 @@
         "note": "Finished all three attempts with three different cars."
       }
     ]
+  },
+  {
+    "slug": "2026-12-22-canyon-run",
+    "date": "2026-12-22",
+    "title": "Canyon Run",
+    "blurb": "We asked seven models to write a jet autopilot in one shot, then flew their code through 12 canyons none of them had seen.",
+    "summary": "Each model wrote the autopilot for a jet in one shot. We flew every autopilot through 12 procedurally generated 6 km canyons that no model saw while writing its code, and measured how far each jet flew before it crashed.",
+    "method": "Every model got the same prompt and a 32,000-token budget, and this is a single run. Distance is the total flown across all 12 canyons, out of 72 km. Gemini 4 Neon and Mistral Large 4 used their whole budget without returning code, and the Grok 4.7 request never finished, so those three have no distance. Every jet in the video is placed from its recorded flight track. The scenes were rendered in Blender Cycles, and the commentator voice is OpenAI's gpt-4o-mini-tts.",
+    "video": "/showdown-media/2026-12-22-canyon-run/canyon-run.mp4",
+    "poster": "/showdown-media/2026-12-22-canyon-run/poster.jpg",
+    "videoCaption": "Highlights from the 12 canyons, then each jet's total distance.",
+    "columns": ["Distance flown", "Canyons finished"],
+    "tableNote": "Total distance flown across 12 canyons of 6 km each, and how many canyons each jet finished.",
+    "rows": [
+      {
+        "model": "Claude Fable 5.2",
+        "cells": ["54.9 km", "7 of 12"],
+        "note": "Finished seven of the twelve canyons."
+      },
+      {
+        "model": "DeepSeek V4 Pro",
+        "cells": ["15.4 km", "1 of 12"],
+        "note": "Finished one canyon."
+      },
+      {
+        "model": "Gemini 4 Neon",
+        "cells": ["No code", "0 of 12"],
+        "note": "Used the whole 32,000-token budget thinking and returned no code."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["64.5 km", "10 of 12"],
+        "note": "The only jet to finish canyon 12."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["Not run", "Not run"],
+        "note": "The request never finished, so its autopilot never flew."
+      },
+      {
+        "model": "Kimi K3.1",
+        "cells": ["42.0 km", "4 of 12"],
+        "note": "The video shows it hitting the canyon wall 600 m from a finish line."
+      },
+      {
+        "model": "Mistral Large 4",
+        "cells": ["No code", "0 of 12"],
+        "note": "Used the whole 32,000-token budget thinking and returned no code."
+      }
+    ]
   }
 ]
