@@ -12,6 +12,7 @@ export type Showdown = {
   video: string;
   poster: string;
   videoCaption: string;
+  resultsCaption?: string;
   columns: string[];
   rows: { model: string; cells: string[]; note: string }[];
 };

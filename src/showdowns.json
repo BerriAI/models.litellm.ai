@@ -1,5 +1,40 @@
 [
   {
+    "slug": "2026-12-15-overload",
+    "date": "2026-12-15",
+    "title": "Overload",
+    "blurb": "Four new models each designed a 30 m steel canyon bridge from a written spec with no simulator, and we drove heavier trucks across until they snapped.",
+    "summary": "Each model read a written spec of a 30 m canyon with four cliff anchors, a 160 m steel length budget, and Euler buckling limits, then returned one pin-jointed truss bridge as JSON with no way to test it. A physics simulator drove trucks across each bridge in 5 t steps to find its breaking load.",
+    "method": "Beams weigh 120 kg/m, snap above 1,200 kN in tension or min(1,200 kN, 35,000 / L^2 kN) in compression, and the deck fails if a beam under an axle snaps or sags past 0.80 m. Of 50 random triangulated bridges, 1 passed 25 t. Every model received the same prompt and ran once, so these are single runs. Gemini 4 Neon and DeepSeek V4 Pro exhausted their token budgets thinking and returned no bridge.",
+    "video": "/showdown-media/2026-12-15-overload/overload.mp4",
+    "poster": "/showdown-media/2026-12-15-overload/poster.jpg",
+    "videoCaption": "The 150 t and 160 t overload crossings plus the results card.",
+    "resultsCaption": "Steel length used, crossing outcomes at 75 t, 150 t, and 160 t, and highest load crossed in 5 t steps.",
+    "columns": ["Steel used", "75 t", "150 t", "160 t", "Max load"],
+    "rows": [
+      {
+        "model": "Claude Fable 5.2",
+        "cells": ["159.28 m", "Crossed", "Crossed", "Crossed", "160 t"],
+        "note": "Double Warren Lattice (26 nodes, 48 beams, all below the deck). Reached 97.5% peak stress at 160 t and snapped at 13 m under 180 t."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["159.87 m", "Crossed", "Out at 14 m", "Out at 13 m", "145 t"],
+        "note": "Reinforced Warren Arch (19 nodes, 37 beams, all below the deck). Replied in 93 s; six beams snapped at midspan under 150 t."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["153.72 m", "Crossed", "Crossed", "Out at 4 m", "150 t"],
+        "note": "X-Braced Truss Bridge (20 nodes, 36 beams, all below the deck). Held 150 t at 99.6% peak stress, then snapped near entry at 160 t."
+      },
+      {
+        "model": "Mistral Large 4",
+        "cells": ["159.90 m", "Crossed", "Out at 3 m", "Out at 3 m", "75 t"],
+        "note": "Inverted Pratt Truss (16 nodes, 25 beams). The only design that rose above the deck (6.9 m tall); it crossed 75 t at 95.9% stress and collapsed at 80 t."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
@@ -9,6 +44,7 @@
     "video": "/showdown-media/2026-12-13-blind-rally/attempt-3.mp4",
     "poster": "/showdown-media/2026-12-13-blind-rally/poster.jpg",
     "videoCaption": "Attempt 3, all four cars on one track.",
+    "resultsCaption": "Finish time in seconds, or the distance where the car stopped.",
     "columns": ["Attempt 1", "Attempt 2", "Attempt 3"],
     "rows": [
       {
