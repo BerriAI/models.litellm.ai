@@ -754,7 +754,7 @@ ${cheapestOnProvider(h.name, list)}
   for (const s of SHOWDOWNS) {
     const title = `${s.title}: Model Showdown, ${longDate(s.date)} | LiteLLM`;
     const description = s.summary.length > 165 ? `${s.summary.slice(0, 162)}...` : s.summary;
-    const crumbs = [{ name: "Home", path: "/" }, { name: "Showdowns", path: "/showdowns" }, { name: s.title, path: showdownPath(s.slug) }];
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Benchmarks", path: "/benchmarks" }, { name: s.title, path: showdownPath(s.slug) }];
     write(
       `showdowns/${s.slug}.html`,
       layout({

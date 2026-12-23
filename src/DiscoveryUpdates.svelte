@@ -19,6 +19,8 @@
   import type { QualityRanking, ValueRanking } from "./discoveryBenchmarks";
 
   export let rankingsOnly = false;
+  /** Show only this ranking ("overall", "coding" or "value"), without the tabs. */
+  export let ranking: string | null = null;
 
   let catalog: DiscoveryCatalog | null = null;
   let benchmarks: Awaited<ReturnType<typeof loadDiscoveryBenchmarks>> | null =
@@ -27,7 +29,8 @@
   let failed = false;
   let benchmarkLoading = true;
   let benchmarkFailed = false;
-  let selectedRanking = "overall";
+  let selectedRanking = ranking ?? "overall";
+  $: if (ranking) selectedRanking = ranking;
   let selectedUpdate: "new" | "deprecated" = "new";
   const updateTabs = [
     { id: "new", label: "What's new" },
@@ -378,7 +381,7 @@
       </section>
     {/if}
     <div class="rankings panel">
-      <div
+      {#if !ranking}<div
         class="ranking-tabs segmented-tabs"
         role="tablist"
         aria-label="Model rankings"
@@ -399,7 +402,7 @@
             >{list.title}</button
           >
         {/each}
-      </div>
+      </div>{/if}
       {#each lists as list (list.id)}
         {#if selectedRanking === list.id}
           <div
@@ -407,7 +410,7 @@
             id={`ranking-panel-${list.id}`}
             role="tabpanel"
             tabindex="0"
-            aria-labelledby={`ranking-tab-${list.id}`}
+            aria-labelledby={ranking ? `ranking-${list.id}` : `ranking-tab-${list.id}`}
           >
             <header class="panel-heading">
               <div class="heading-line">

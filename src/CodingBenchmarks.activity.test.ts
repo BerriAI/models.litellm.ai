@@ -319,8 +319,14 @@ describe("coding benchmark results", () => {
       expect(window.location.pathname).toBe("/benchmarks"),
     );
     expect(document.title).toBe(PAGE_TITLES.benchmarks);
-    document.querySelector<HTMLDetailsElement>(".pilot")!.open = true;
-    document.querySelector(".pilot")!.dispatchEvent(new Event("toggle"));
+    const pilot = Array.from(document.getElementsByTagName("a")).find((a) =>
+      a.textContent?.includes("LiteLLM coding pilot"),
+    )!;
+    expect(pilot.getAttribute("href")).toBe("/benchmarks?view=coding-pilot");
+    pilot.click();
+    await vi.waitFor(() =>
+      expect(window.location.search).toBe("?view=coding-pilot"),
+    );
     await vi.waitFor(() => expect(chartRows("Quality")).toHaveLength(4));
     expect(link.getAttribute("aria-current")).toBe("page");
   });
