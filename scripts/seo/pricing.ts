@@ -162,6 +162,8 @@ export function primaryMetric(mode: string, p: RowPrices): Metric | null {
   return pick(
     [p.input, "per_1m_tokens"],
     [p.output, "per_1m_tokens"],
+    // Embeddings can be billed per query with no input token price (Marengo on Bedrock).
+    [mode === "embedding" ? p.queryPer1K : undefined, "per_1k_queries"],
     [p.perImage, "per_output"],
     [p.perSecond, "per_second"],
   );
