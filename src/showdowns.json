@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-23-redline",
+    "date": "2026-12-23",
+    "title": "Redline",
+    "blurb": "Six models each wrote one Python function to design a 3D gravity roller coaster from a 60 m lift crest back to the station, with no simulator and no second tries.",
+    "summary": "Each model received a written specification of a 3D gravity roller coaster starting at a 60 m lift crest and ending at the station, along with the exact physics equations, G-force limits, and thrill formula. Each returned one Python function generating track waypoints and orientation vectors, with no simulator access or retries.",
+    "method": "All tracks were resampled with a cubic spline and integrated with 3D RK4 physics (air drag, rolling resistance, pure gravity after the lift) under hard limits: -1.5 to +5.0 G vertical, 1.2 G lateral, 200 deg/s roll rate, 5 m minimum radius, 4 m self-clearance, 300 to 1400 m length, and a 90 s clock. Every model received the same prompt once, so these are single runs.",
+    "video": "/showdown-media/2026-12-23-redline/redline.mp4",
+    "poster": "/showdown-media/2026-12-23-redline/poster.jpg",
+    "videoCaption": "3D alpine replay of all evaluated coaster tracks (listed alphabetically).",
+    "columns": ["Status", "Airtime", "Inversions", "Peak Speed", "Thrill"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["Pass", "85.25 s", "1", "111.5 km/h", "1103.2"],
+        "note": "Track \"Redline Hangtime\" (706 m, 88.8 s). Rolled inverted off the 60 m crest and coasted upside down at -1.0 G before dropping into the station."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["Pass", "7.35 s", "4", "111.1 km/h", "210.4"],
+        "note": "Track \"Redline ZeroG Four\" (977 m, 51.8 s). Cleared four zero-G inversions and returned to the station within all limits."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["Roll rate 423 > 200 deg/s", "3.65 s", "0", "114.9 km/h", "—"],
+        "note": "Track \"Apex Airtime\" (737 m, 30.6 s). Reached 114.9 km/h and finished the course, but exceeded the 200 deg/s roll-rate limit at 8.37 s."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["Pass", "82.03 s", "4", "107.3 km/h", "1100.7"],
+        "note": "Track \"Redline Eclipse\" (781 m, 89.2 s). Combined four full inversions with an extended inverted hangtime section at -1.0 G."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["Timed out (600 s)", "—", "—", "—", "—"],
+        "note": "Hit the 600 s provider timeout without returning a submission."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["Pass", "11.11 s", "4", "97.4 km/h", "247.2"],
+        "note": "Track \"REDLINE Hairpin\" (924 m, 54.2 s). Completed four inversions with 11.11 s of airtime inside all G-force and roll-rate bounds."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
