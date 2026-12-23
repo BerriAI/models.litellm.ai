@@ -8,7 +8,8 @@
   },
   "trailingSlash": false,
   "redirects": [
-    { "source": "/model_catalog", "destination": "/models", "permanent": true }
+    { "source": "/model_catalog", "destination": "/models", "permanent": true },
+    { "source": "/showdowns", "destination": "/benchmarks#showdowns", "permanent": true }
   ],
   "rewrites": [
     { "source": "/og/:kind/:id.png", "destination": "/api/og?kind=:kind&id=:id" },
