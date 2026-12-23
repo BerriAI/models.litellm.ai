@@ -13,6 +13,8 @@ export type Showdown = {
   poster: string;
   videoCaption: string;
   columns: string[];
+  /** What the table's cells mean, appended to its caption. Defaults to finish times and stop distances. */
+  tableNote?: string;
   rows: { model: string; cells: string[]; note: string }[];
 };
 
