@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-24-striker",
+    "date": "2026-12-24",
+    "title": "STRIKER",
+    "blurb": "Six models each wrote one Python controller for a 3D rocket-car soccer arena with no simulator, then played a 30-match 1v1 round-robin tournament.",
+    "summary": "Each model read the physics spec of a 100 x 64 x 22 m beveled 3D rocket-car soccer arena and submitted one pure-Python choose_controls(state) function with no simulator and no retries. All six controllers played every other controller twice (home and away) across 30 deterministic 45 s matches.",
+    "method": "The simulator runs at 30 Hz (dt = 1/30 s) with 45-degree beveled corners, six respawning boost pads, car boost and power-flip jumps, and symmetric 50/50 car-ball collision impulses. Each submission ran inside a credential-free Bubblewrap sandbox with a 15 ms per-tick deadline. A naive ball-chaser control played 12 separate exhibition games against the six models (6W-2D-4L, 63-17 goals). Every model received the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-24-striker/striker.mp4",
+    "poster": "/showdown-media/2026-12-24-striker/poster.jpg",
+    "videoCaption": "Three featured matches from the 30-game round-robin, followed by alphabetical single-run results.",
+    "columns": ["W-D-L", "GF-GA", "Shots", "Avg Tick"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["7-2-1", "67-1", "104", "0.256 ms"],
+        "note": "APEXVOLLEY (337 lines, 2 tick timeouts). Conceded 1 goal across 10 matches and went 11-0 in the exhibition games against the naive ball-chaser."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["6-3-1", "50-2", "47", "0.011 ms"],
+        "note": "VANGUARD7 (364 lines, 0 tick timeouts). Split 1-0 and 0-1 with Claude Opus 5.6, recorded 5-0 and 1-1 against GPT-6.3 Astra, and went 0-6 against the naive chaser."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["2-0-8", "4-162", "1", "0.042 ms"],
+        "note": "APEX STRIKER (367 lines, 0 tick timeouts). Its kickoff jump rule (7.5 < dist < 16.5) launched the car over the ball and led to 162 own goals; it recorded 1-0 and 3-2 against Mistral 5 Flash."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["6-2-2", "71-7", "102", "1.917 ms"],
+        "note": "VECTOR (831 lines, 112 tick timeouts). Recorded 71 goals and 2 saves across 10 matches and went 5-0 against the naive ball-chaser."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["2-3-5", "40-15", "47", "0.112 ms"],
+        "note": "RAZOR (383 lines, 0 tick timeouts). Recorded 3 saves across 10 matches and went 1-4 against the naive ball-chaser."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["1-2-7", "4-49", "5", "0.015 ms"],
+        "note": "APEXVECTOR (419 lines, 1 tick timeout). Recorded a 2-0 home result and 0-0 away draw against Grok 4.7 and a 0-0 draw with DeepSeek V4.1 Flash."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
