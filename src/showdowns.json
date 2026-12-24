@@ -32,5 +32,53 @@
         "note": "Finished all three attempts with three different cars."
       }
     ]
+  },
+  {
+    "slug": "2026-12-22-mother-tongue",
+    "date": "2026-12-22",
+    "title": "Mother Tongue",
+    "blurb": "Six models each described three sculptures in 40 words with no numbers, then every model rebuilt every description.",
+    "summary": "Each model saw the exact specification of three small sculptures made of primitive shapes and wrote a 40-word museum placard for each, with no digits and no measurements. Every model then rebuilt every placard without seeing the sculpture, 108 rebuilds in all. We cut each rebuild into 5 cm voxels and scored how much of it matched the original in shape and color.",
+    "method": "Every call got the same prompt, a 16,000-token output budget and default sampling, and this is a single run. Digits and any words after the 40th were removed before a builder read a placard. Three builds came back empty after using the whole budget (Grok 4.7 twice, Mistral Large 3 once); the video scores them 0 and the table leaves them out. Gemini 4 Neon was unreachable from our gateway and sat out. DeepSeek V3.2 and Mistral Large 3 ran on Amazon Bedrock, the newest versions available there. A single white box scores 0 to 20% on these sculptures.",
+    "video": "/showdown-media/2026-12-22-mother-tongue/mother-tongue.mp4",
+    "poster": "/showdown-media/2026-12-22-mother-tongue/poster.jpg",
+    "videoCaption": "Duck and arch rebuilds, then all three sculptures averaged. Gold marks a model rebuilding its own placard.",
+    "columns": [
+      "Its placards, rebuilt by the other five",
+      "Its placards, rebuilt by itself",
+      "Other models' placards, rebuilt by it"
+    ],
+    "rows": [
+      {
+        "model": "Claude Fable 5.2",
+        "cells": ["71%", "84%", "69%"],
+        "note": "Went one word over the limit on two placards and lost the last word of each. Its duck placard opened with \"Duckling facing right\". Median rebuild took 4.5 s."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["64%", "83%", "79%"],
+        "note": "Its arch placard said the posts stood \"spaced their height apart\". GPT rebuilt that placard at 91%, and the other five scored 29 to 59%. Its rebuilds came out close to full size."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["65%", "69%", "63%"],
+        "note": "Spent its whole token budget without returning a build on two duck placards. Median rebuild took 48 s."
+      },
+      {
+        "model": "Kimi K3.1",
+        "cells": ["62%", "79%", "76%"],
+        "note": "Its arch placard opened with \"Unrotated except torus\". Median rebuild took 26 s."
+      },
+      {
+        "model": "DeepSeek V3.2",
+        "cells": ["68%", "50%", "57%"],
+        "note": "Wrote 57 and 53 words for two placards, so builders never saw the end of them."
+      },
+      {
+        "model": "Mistral Large 3",
+        "cells": ["64%", "50%", "49%"],
+        "note": "Wrote 55 words for the duck. It returned no build for its own totem placard, so its middle cell covers two sculptures."
+      }
+    ]
   }
 ]
