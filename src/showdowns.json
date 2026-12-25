@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-25-abyssal",
+    "date": "2026-12-25",
+    "title": "Abyssal",
+    "blurb": "Six frontier models wrote one-shot Python controllers for blind stealth submarines in a 3D volcanic trench where pinging sonar reveals your own position.",
+    "summary": "Each model read a written physics and acoustics spec for a 3D volcanic trench with hydrothermal seamounts and a shrinking crush boundary, then returned one Python controller with no simulator and no retries. Active sonar reveals every rival in line of sight while broadcasting the pinger's exact coordinates to the entire map.",
+    "method": "Five models returned syntactically valid pure-Python controllers and ran across 15 symmetric five-way rounds (three trenches: Vent Ring, Twin Ridge, and Abyss Cauldron, five rotated spawn slots each) inside persistent credential-free Bubblewrap sandboxes under a 15 ms per-tick deadline. Scoring combined eliminations (+10), damage dealt (+1 per 20 HP), sole-survivor finishes (+12), and survival placement (+1 per outlived rival). Every model received the same prompt and ran once, so these are single runs; rows are listed alphabetically.",
+    "video": "/showdown-media/2026-12-25-abyssal/abyssal.mp4",
+    "poster": "/showdown-media/2026-12-25-abyssal/poster.jpg",
+    "videoCaption": "Featured rounds from Vent Ring, Twin Ridge, and Abyss Cauldron, followed by alphabetical run totals.",
+    "columns": ["Points", "Sole Survivor", "Kills", "Pings", "Torp Hits", "Avg Noise"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["165.5", "0/15", "9", "53", "18/75", "0.39"],
+        "note": "GHOSTKRAIT (398 lines, 0.227 ms/tick, 0 timeouts). Fired 53 active pings and averaged 46.6 s survival across 15 rounds."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["227.3", "3/15", "11", "16", "20/40", "0.17"],
+        "note": "ABYSSAL_VEIL (668 lines, 0.025 ms/tick, 0 timeouts). Averaged 0.17 noise, landed 20 of 40 torpedoes, and recorded 0 seamount collisions."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["153.5", "0/15", "8", "28", "21/72", "0.37"],
+        "note": "TRENCHWRAITH (347 lines, 0.017 ms/tick, 0 timeouts). Answered in 20.5 s and dealt 1,110 HP damage across 15 rounds."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["215.5", "0/15", "12", "45", "29/85", "0.36"],
+        "note": "WRAITH (708 lines, 0.669 ms/tick, 0 timeouts). Recorded 12 kills, 1,350 HP damage, and 0 seamount collisions across 15 rounds."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["134.0", "1/15", "6", "7", "15/64", "0.24"],
+        "note": "SILENTFANG (470 lines, 0.037 ms/tick, 0 timeouts). Used 7 active pings across 15 rounds and finished as sole survivor once on Vent Ring."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["Unscored", "-", "-", "-", "-", "-"],
+        "note": "Returned 727 lines in 371.6 s; sandbox import failed with SyntaxError (unterminated string literal at line 587)."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
