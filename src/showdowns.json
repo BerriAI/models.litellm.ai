@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-26-skyhook",
+    "date": "2026-12-26",
+    "title": "SKYHOOK",
+    "blurb": "Six frontier models each wrote one Python grapple-hook pendulum controller for three 3D floating sky-courses, with no simulator and no retries.",
+    "summary": "Each model read the 3D grapple-hook pendulum physics spec and returned one pure-Python choose_action(state) function under a 15 ms per-tick sandbox deadline. Every controller ran on three 8-ring courses: Lantern Archway (calm air), Monsoon Spire (gusting crosswind), and Pagoda Ascent (headwind climb).",
+    "method": "Gravity is 14.0 m/s^2 with quadratic wind-relative drag, a 48 m grapple range, an 8.5 m/s winch, solid 1.8 m anchor pillars, a lethal cloud abyss at z <= 0, and three rechargeable 9 m/s air-boosts. A naive nearest-anchor baseline cleared 3 of 24 rings (1 of 8 per course). Every model received the same prompt and ran once inside a credential-free Bubblewrap sandbox, so these are single runs.",
+    "video": "/showdown-media/2026-12-26-skyhook/skyhook.mp4",
+    "poster": "/showdown-media/2026-12-26-skyhook/poster.jpg",
+    "videoCaption": "All five valid controllers flying Lantern Archway, Monsoon Spire, and Pagoda Ascent simultaneously, followed by per-model single-run outcomes.",
+    "columns": ["Rings", "Lantern", "Monsoon", "Pagoda", "Peak Speed"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["24 / 24", "11.15 s", "17.00 s", "12.35 s", "46.8 m/s"],
+        "note": "Callsign KiteMantis (362 lines, 8.58 ms/tick, 2 tick timeouts). Completed all three courses with 17, 19, and 12 swings; answered in 110.1 s."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["15 / 24", "2 / 8", "33.60 s", "5 / 8", "54.5 m/s"],
+        "note": "Callsign AERIAL_VORTEX (519 lines, 2.73 ms/tick, 2 tick timeouts). Completed Monsoon Spire and timed out on Lantern Archway and Pagoda Ascent without crashing; answered in 143.1 s."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["24 / 24", "18.45 s", "32.00 s", "23.10 s", "40.9 m/s"],
+        "note": "Callsign PendulumPro (338 lines, 0.54 ms/tick, 0 timeouts, 0 errors). Completed all three courses; answered in 21.9 s with thinkingLevel LOW."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["24 / 24", "9.75 s", "13.75 s", "11.60 s", "46.0 m/s"],
+        "note": "Callsign SilkFalcon (499 lines, 8.33 ms/tick, 4 tick timeouts). Completed all three courses with 27, 51, and 26 swings; answered in 112.8 s."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["Unscored", "-", "-", "-", "-"],
+        "note": "Live API request with low reasoning effort timed out at 480.0 s with no controller returned."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["0 / 24", "0 / 8", "0 / 8", "0 / 8", "33.5 m/s"],
+        "note": "Callsign MPC-SKYHOOK (520 lines). Hit 144 per-tick runtime errors and fell into the cloud abyss on all three courses; answered in 277.7 s."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
