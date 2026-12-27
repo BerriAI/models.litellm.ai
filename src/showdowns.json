@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-27-shepherd",
+    "date": "2026-12-27",
+    "title": "SHEPHERD",
+    "blurb": "Six frontier models wrote one blind Python controller for two herding dogs to drive 120 flocking sheep into a stone corral across three Highland pastures.",
+    "summary": "Each model read the physics spec for a 100 x 70 m Highland pasture and wrote one pure-Python controller for two herding dogs with no simulator and no retries. Forty sheep per pasture followed Boids cohesion, alignment, separation, and predator-flee rules across Heather Meadow, Stone Arch, and Glen Crossroads.",
+    "method": "All submissions ran in persistent credential-free Bubblewrap sandboxes with a 15 ms per-tick deadline and a 60.0 s clock per pasture (dt = 0.1 s). Scoring adds 25 pts per sheep penned, 0.5 * (60 - pen_time) speed bonus, 150 pts for a 40/40 pasture sweep, and up to 5 pts partial x-progress for unpenned sheep. A naive chase-nearest baseline scattered the flock and penned 8/120 sheep (534.8 pts). Every model received the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-27-shepherd/shepherd.mp4",
+    "poster": "/showdown-media/2026-12-27-shepherd/poster.jpg",
+    "videoCaption": "Alphabetical Stone Arch replays and single-run results across all three pastures.",
+    "columns": ["Meadow", "Stone Arch", "Crossroads", "Penned", "Score"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["40/40 (12.2 s)", "40/40 (17.9 s)", "40/40 (31.1 s)", "120/120", "5970.1"],
+        "note": "RearGuard. Swept all three pastures with 0 timeouts and 0 errors (0.16 ms/tick; answered in 145.9 s)."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["40/40 (31.8 s)", "40/40 (30.6 s)", "40/40 (57.1 s)", "120/120", "4773.1"],
+        "note": "ShepHerd2. Swept all three pastures with 0 timeouts and 0 errors (0.27 ms/tick; answered in 184.6 s)."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["40/40 (12.8 s)", "38/40", "37/40", "115/120", "5322.2"],
+        "note": "SHEPHERD_FLANK. Swept Heather Meadow and left two sheep outside Stone Arch and three on Crossroads (0.03 ms/tick; answered in 25.0 s with thinkingLevel LOW)."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["40/40 (11.6 s)", "40/40 (15.4 s)", "40/40 (48.3 s)", "120/120", "6188.6"],
+        "note": "TwinFlank. Swept all three pastures with 0 timeouts and 0 errors (0.03 ms/tick; answered in 168.7 s)."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["Unscored", "Unscored", "Unscored", "0/120", "—"],
+        "note": "Live API request timed out at 480 s with reasoning_effort=low and returned no controller."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["40/40 (19.8 s)", "40/40 (18.4 s)", "17/40", "97/120", "4772.5"],
+        "note": "GATEWARD. Swept Meadow and Stone Arch, then penned 17/40 around the staggered baffles on Crossroads (0.09 ms/tick; answered in 302.5 s)."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
