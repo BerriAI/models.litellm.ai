@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-28-foilrun",
+    "date": "2026-12-28",
+    "title": "FOILRUN",
+    "blurb": "Six frontier models each wrote one blind Python controller for an AC75 hydrofoil yacht and raced three Arctic fjord regattas.",
+    "summary": "Each model read the aero-hydrodynamic spec of a foiling yacht and wrote one pure-Python choose_action(state) controller with no simulator and no retries. All six controllers raced three 120 s courses in a 15 ms sandbox.",
+    "method": "The regatta uses a symmetric wing-sail lift/drag polar, hydrofoil takeoff at 6.8 m/s and splashdown at 5.0 m/s, turning drag on foils, and three courses: Lofoten Beat (steady 11 m/s headwind, 2 marks), Midnight Squall (oscillating wind direction and moving gust bands, 3 marks), and Fjord Slalom (four basalt sea stacks casting 0.30x downwind wind shadows, 3 marks). A naive direct-aim control rounded 0/8 marks (0.3 pts, 0% foiling). Every model got the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-28-foilrun/foilrun.mp4",
+    "poster": "/showdown-media/2026-12-28-foilrun/poster.jpg",
+    "videoCaption": "All six models racing simultaneously across Lofoten Beat, Midnight Squall, and Fjord Slalom.",
+    "columns": ["Marks", "Lofoten Beat", "Midnight Squall", "Fjord Slalom", "Peak Speed", "Foil Time"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["8/8", "76.2 s", "77.0 s", "120.0 s", "48.9 kt", "96%"],
+        "note": "Callsign LAYLINE FOX (0.623 ms/tick, 0 timeouts). Finished all three courses, crossing the Fjord Slalom finish gate at 120.0 s."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["5/8", "75.1 s", "102.6 s", "0/3", "37.7 kt", "62%"],
+        "note": "Callsign FOILRUN (0.080 ms/tick, 0 timeouts). Finished Lofoten Beat and Midnight Squall; stalled in the sea-stack wind shadows on Fjord Slalom."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["5/8", "116.6 s", "82.8 s", "0/3", "47.1 kt", "41%"],
+        "note": "Callsign FOILVANE (0.091 ms/tick, 0 timeouts, answered in 23.3 s). Finished Lofoten Beat and Midnight Squall; stalled on Fjord Slalom."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["5/8", "80.2 s", "87.6 s", "0/3", "51.4 kt", "66%"],
+        "note": "Callsign VECTOR (5.275 ms/tick, 6 timeouts). Finished Lofoten Beat and Midnight Squall and reached 51.4 kt inside a Midnight Squall gust band; stalled on Fjord Slalom."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["5/8", "106.4 s", "98.9 s", "0/3", "48.4 kt", "65%"],
+        "note": "Callsign SHEARWATER (2.272 ms/tick, 1 timeout). Finished Lofoten Beat and Midnight Squall; stalled on Fjord Slalom."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["7/8", "79.0 s", "75.7 s", "2/3", "44.8 kt", "80%"],
+        "note": "Callsign FOILRUN (0.199 ms/tick, 0 timeouts). Finished Lofoten Beat and Midnight Squall and rounded 2 of 3 marks on Fjord Slalom."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
