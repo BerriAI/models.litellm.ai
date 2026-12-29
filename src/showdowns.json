@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-29-stride",
+    "date": "2026-12-29",
+    "title": "STRIDE",
+    "blurb": "Six models each wrote an 8-servo joint controller for a 3D quadruped robot from a written physics spec, with no simulator, and ran three 40 m tracks.",
+    "summary": "Each model read the rigid-body, 2-link leg kinematics, servo, and Coulomb foot-contact spec for a 24 kg quadruped robot and returned one Python choose_action(state) controller with no simulator or retries. All six controllers ran in isolated Bubblewrap sandboxes across a flat sprint, seven beveled hurdles, and a corrugated-rubble plus 5-step terrace climb.",
+    "method": "Each course is 40 m long with a 25 s clock (dt = 0.05 s, 20 physics substeps per tick, 15 ms per-tick sandbox timeout). A run stops as a fall if body clearance drops below 0.24 m or pitch or roll exceeds 1.05 rad. Scoring sums 25 pts/m progress, a 300 pt finish bonus plus 15 * (25 - finish_time), and a 50 pt stability bonus for finishing a track upright. A naive sine-wave control fell at 0.0 m on all three tracks (0.0 pts). Every model received the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-29-stride/stride.mp4",
+    "poster": "/showdown-media/2026-12-29-stride/poster.jpg",
+    "videoCaption": "All six quadrupeds on the sprint, hurdle, and terrace proving tracks (alphabetical listing).",
+    "columns": ["Alpha (Sprint)", "Beta (Hurdles)", "Gamma (Terrace)", "Peak m/s", "Score"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["17.6 s", "5.0 m (fall)", "16.4 m (fall)", "2.68", "1,996.4"],
+        "note": "TROTLINE (229 lines, 0.132 ms/tick, 0 timeouts). Finished the flat sprint and cleared the corrugated rubble before capsizing at the first terrace step."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["4.5 m (fall)", "5.9 m (fall)", "3.1 m (fall)", "3.30", "338.6"],
+        "note": "STRIDE_TROT (376 lines, 0.083 ms/tick, 0 timeouts). Reached 3.30 m/s peak velocity before losing pitch balance on each track."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["16.7 s", "9.9 m (fall)", "16.6 m (fall)", "3.39", "2,136.8"],
+        "note": "APEX_TROT (145 lines, 0.014 ms/tick, 0 timeouts). Answered in 19.1 s, finished the sprint in 16.7 s, and cleared the first hurdle before falling at 9.9 m."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["9.0 m (fall)", "5.7 m (fall)", "17.1 m (fall)", "4.59", "795.0"],
+        "note": "IMPULSE (597 lines, 1.229 ms/tick, 0 timeouts). Recorded 4.59 m/s peak velocity and cleared the rubble section to 17.1 m before tipping over."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["16.6 s", "6.3 m", "39.4 m", "2.90", "2,716.9"],
+        "note": "TERRAPACE (189 lines, 0.023 ms/tick, 0 timeouts). Stayed upright across all three tracks with zero falls, finished the sprint in 16.6 s, and climbed the 5-step terrace to 39.4 m."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["7.0 m (fall)", "7.2 m (fall)", "7.1 m (fall)", "2.77", "533.3"],
+        "note": "TROTSTRIDE (352 lines, 0.041 ms/tick, 0 timeouts). Reached about 7 m on each track before pitch capsize."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
