@@ -32,5 +32,54 @@
         "note": "Finished all three attempts with three different cars."
       }
     ]
+  },
+  {
+    "slug": "2026-12-30-midnight-marbles",
+    "date": "2026-12-30",
+    "title": "Midnight Marbles",
+    "blurb": "Six models each designed a machine that plays Auld Lang Syne with falling marbles and tuned chime bars, with no simulator and no test run.",
+    "summary": "Each model read the exact physics of a marble bouncing off a tilted bar and returned one Python function that places up to 40 tuned bars and drops up to 28 marbles. We simulated each machine once. The chimes in the video are synthesized from the hits in that simulation.",
+    "method": "The verse has 28 notes. A note counts as played when a bar of the right pitch is struck within 120 ms of its time. Off a bounce means the marble had already sounded a bar before it played that note. A wrong note is a hit that matches no note in the verse. Each function had 60 s to run in a sandbox with no network, and could do its own numerical search in that time. Every model received the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-30-midnight-marbles/midnight-marbles.mp4",
+    "poster": "/showdown-media/2026-12-30-midnight-marbles/poster.jpg",
+    "videoCaption": "All six machines playing the verse, in alphabetical order.",
+    "columns": [
+      "Marbles used",
+      "Notes played (of 28)",
+      "Off a bounce",
+      "Wrong notes"
+    ],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["2", "28", "26", "0"],
+        "note": "Two marbles each play 14 notes in a row."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["28", "28", "0", "0"],
+        "note": "One marble per note, each dropped on a steep bar just above the floor."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["6", "12", "6", "0"],
+        "note": "Its search placed bars for 12 of the 28 notes, and all 12 sounded on time. The other 16 had no bar."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["1", "28", "27", "1"],
+        "note": "One marble plays the whole verse. It sounds one extra D5 during the long note on “mind”."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["28", "28", "0", "0"],
+        "note": "One marble per note."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["6", "28", "22", "0"],
+        "note": "Six marbles play four or five notes each."
+      }
+    ]
   }
 ]
