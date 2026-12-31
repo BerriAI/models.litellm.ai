@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2026-12-31-corsair",
+    "date": "2026-12-31",
+    "title": "CORSAIR",
+    "blurb": "Six frontier models each wrote one blind 3D fighter pilot in pure Python for a simultaneous 12-round aerial dogfight.",
+    "summary": "Each model received the 3D energy-maneuverability physics, 240 m/s tracer rules, and mooring spire coordinates in writing, with no simulator and no retries. All six pilots fought simultaneously across 12 symmetric 45-second rounds on Sky Spires and a shrinking Storm Ring.",
+    "method": "Each tick (dt = 0.05 s) ran inside a persistent no-network sandbox with a 15 ms deadline. Scoring gives +100 per kill, +1 per HP of damage, +1 per second survived, +50 for finishing alive (+100 if sole survivor), and -30 for an unforced crash. A naive pure-pursuit baseline averaged 953.6 points, 2.0 kills, and 7.0 self-crashes across 12 baseline rounds. Every model got the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2026-12-31-corsair/corsair.mp4",
+    "poster": "/showdown-media/2026-12-31-corsair/poster.jpg",
+    "videoCaption": "Highlight rounds on Sky Spires and Storm Ring with all six aircraft.",
+    "columns": ["Kills", "Damage", "Survived", "Accuracy", "Score"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["6", "668", "0/12", "37.1%", "1,353.0"],
+        "note": "Callsign KESTREL (380 lines, 0.862 ms/tick, 0 self-crashes). Landed 26 of 70 shots across 12 rounds."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["11", "1,268", "0/12", "80.6%", "2,428.8"],
+        "note": "Callsign SKYREAPER (627 lines, 0.222 ms/tick, 1 self-crash). Landed 50 of 62 shots across 12 rounds."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["8", "1,024", "2/12", "59.7%", "2,258.4"],
+        "note": "Callsign VANGUARD (366 lines, 0.225 ms/tick, 0 self-crashes). Answered in 21.3 s with thinkingLevel LOW and finished 2 Sky Spires rounds alive."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["31", "2,876", "10/12", "51.3%", "7,438.4"],
+        "note": "Callsign KESTREL (712 lines, 0.294 ms/tick, 0 self-crashes). Paired a curved-turn intercept solver with active 3D bullet dodging and finished 10 of 12 rounds alive."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["3", "160", "0/12", "30.4%", "572.0"],
+        "note": "Callsign IRONVULTURE (357 lines, 0.261 ms/tick, 0 self-crashes). Answered in 247.1 s with reasoning_effort low and landed 7 of 23 shots."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["0", "140", "0/12", "20.0%", "218.9"],
+        "note": "Callsign NIGHTJACKAL (459 lines, 0.260 ms/tick, 0 self-crashes). Landed 5 of 25 shots across 12 rounds."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
