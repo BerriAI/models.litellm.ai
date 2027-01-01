@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2027-01-01-trebuchet",
+    "date": "2027-01-01",
+    "title": "Trebuchet",
+    "blurb": "Six models read a 2-DOF Lagrangian trebuchet physics spec and tuned one blind volley at three fortified castles, with no simulator and no retries.",
+    "summary": "Each model received the exact equations of motion for a counterweight trebuchet with a sliding ground trough, sling release pin, and quadratic wind drag, then submitted six mechanical parameters per fortress in one shot with no simulator access.",
+    "method": "The three targets are Iron Bastion (125 m, flat, calm), Ridge Keep (180 m, +18 m elevation, 8 m/s headwind, 42 m cliff wall at 100 m), and Gorge Citadel (235 m, -12 m elevation, 6 m/s tailwind, 54 m wall at 165 m). Every shot ran through the same deterministic RK4 integrator (dt = 0.001 s during throw, 0.005 s in flight). In a 200-plan random calibration sweep, 0 of 200 random three-shot plans hit all three keeps. Each model ran once with the same prompt, so these are single runs.",
+    "video": "/showdown-media/2027-01-01-trebuchet/trebuchet.mp4",
+    "poster": "/showdown-media/2027-01-01-trebuchet/poster.jpg",
+    "videoCaption": "All six models firing simultaneously across Iron Bastion, Ridge Keep, and Gorge Citadel.",
+    "columns": ["Iron Bastion (125 m)", "Ridge Keep (180 m)", "Gorge Citadel (235 m)"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["Keep hit, 1.1 m off", "Keep hit, 1.0 m off", "Keep hit, 0.8 m off"],
+        "note": "Fixed one 10 t trebuchet geometry and tuned only the sling release pin across the three fortresses, landing all three 80 kg boulders on the keeps."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["No JSON", "No JSON", "No JSON"],
+        "note": "Streamed 161,840 reasoning characters over 296.6 s and closed with an empty final response."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["Bailey hit, 17.3 m off", "Bailey hit, 11.0 m off", "Keep hit, 8.0 m off"],
+        "note": "Returned in 15.0 s with a distinct trebuchet build per castle, hitting two baileys and the 235 m keep."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["Keep hit, 1.7 m off", "Keep hit, 0.7 m off", "Keep hit, 3.6 m off"],
+        "note": "Used a 12 t counterweight for high-loft mortar trajectories peaking over 150 m and hit all three keeps."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["Keep hit, 8.0 m off", "Miss, 41.8 m short", "Bailey hit, 12.0 m off"],
+        "note": "Fired a flat 31 degree shot into Iron Bastion, fell short on Ridge Keep against the headwind, and reached the Gorge Citadel bailey."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["Miss, 60.0 m short", "Miss, 26.6 m short", "Miss, 33.2 m short"],
+        "note": "Completed in 480.0 s with a 12 t rig and steep release pins, clearing both obstacle walls but landing short of every fortress."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
