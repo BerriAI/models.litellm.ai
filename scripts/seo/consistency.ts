@@ -13,13 +13,19 @@ const OTHER_PRICE_COLS = [
   "Per 1K pages",
 ];
 
+const TOKEN_PRICE_COL: Record<string, string> = {
+  "input ": "Input",
+  "output ": "Output",
+  "image output ": "Image output",
+};
+
 const money = (s: string) => Number(s.replace(/[$,]/g, ""));
 const strip = (s: string) => s.replace(/<[^>]+>/g, "").trim();
 
 /** Returns a description of the mismatch, or null when the page agrees with itself or quotes no range. */
 export function rangeMismatch(html: string): string | null {
   const said =
-    /the (input )?price ranges from (\$[\d,]+(?:\.\d+)?) to (\$[\d,]+(?:\.\d+)?)/.exec(
+    /the (input |output |image output )?price ranges from (\$[\d,]+(?:\.\d+)?) to (\$[\d,]+(?:\.\d+)?)/.exec(
       html,
     );
   if (!said) return null;
@@ -33,7 +39,7 @@ export function rangeMismatch(html: string): string | null {
   // (transcription rows show both Per second and Per minute), so it agrees
   // with the table when any one of them holds the quoted range.
   const cols = said[1]
-    ? [labels.indexOf("Input")]
+    ? [labels.indexOf(TOKEN_PRICE_COL[said[1]])]
     : labels.flatMap((l, i) => (OTHER_PRICE_COLS.includes(l) ? [i] : []));
   if (!cols.length || cols[0] < 0)
     return "quotes a price range but the table has no matching price column";

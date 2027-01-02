@@ -4,7 +4,7 @@
  */
 import { article, int, listProse, longDate, monthYear, tokensShort, usd, usdShort } from "./format";
 import type { ModelView, RowView } from "./model-view";
-import { CHAT_MODES, IMAGE_MODES, UNIT_LABEL, leadsWithTokens } from "./pricing";
+import { CHAT_MODES, IMAGE_MODES, UNIT_LABEL, leadsWithTokens, metricKey } from "./pricing";
 import type { VoiceUsage } from "../../src/voiceUsage";
 import type { ModelUsage } from "../../src/modelUsage";
 
@@ -126,7 +126,16 @@ function introSentence(v: ModelView): string {
 
 function rangeSentence(v: ModelView): string {
   if (!v.range || v.headlineBasis !== "first_party" || usd(v.range.min) === usd(v.range.max)) return "";
-  const unit = v.headline?.metric?.unit === "per_1m_tokens" ? "the input price" : "the price";
+  const m = v.headline?.metric;
+  if (m?.unit === "per_1m_tokens" && m.field === "audio_input") return "";
+  const unit =
+    m?.unit !== "per_1m_tokens"
+      ? "the price"
+      : m.field === "output"
+        ? "the output price"
+        : m.field === "image_output"
+          ? "the image output price"
+          : "the input price";
   return ` Across ${v.providers.length} providers on LiteLLM, ${unit} ranges from ${usd(v.range.min)} to ${usd(v.range.max)}.`;
 }
 
@@ -146,8 +155,9 @@ function examples(v: ModelView): CostExample[] {
     if (r && !r.outlier && !pool.some((x) => x.providerName === r.providerName)) pool.push(r);
   };
   consider(v.headline);
+  const headlineKey = v.headline?.metric ? metricKey(v.headline.metric) : null;
   const others = v.rows
-    .filter((r) => r.standard && !r.outlier && r.metric && r.metric.unit === v.headline?.metric?.unit)
+    .filter((r) => r.standard && !r.outlier && r.metric && metricKey(r.metric) === headlineKey)
     .sort((a, b) => a.metric!.value - b.metric!.value);
   for (const r of others) {
     if (pool.length >= 4) break;

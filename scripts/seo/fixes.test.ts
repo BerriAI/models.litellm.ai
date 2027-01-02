@@ -131,6 +131,55 @@ describe("price range prose", () => {
     ).toMatch(/prose says \$0\.0041 to \$0\.006, table shows \$0 to \$0\.0001 or \$0\.0058 to \$0\.006/);
   });
 
+  test("a token-priced TTS model quotes the output price range and matches the Output column", () => {
+    const tts: CostMap = {
+      "gemini/gemini-3.8-flash-tts": {
+        litellm_provider: "gemini",
+        mode: "audio_speech",
+        input_cost_per_token: 1 / 1e6,
+        output_cost_per_token: 18 / 1e6,
+      },
+      "replicate/google/gemini-3.8-flash-tts": {
+        litellm_provider: "replicate",
+        mode: "audio_speech",
+        input_cost_per_token: 0.5 / 1e6,
+        output_cost_per_token: 9 / 1e6,
+      },
+    };
+    const v = view(tts, "gemini-3-8-flash-tts");
+    const copy = pageCopy(v, "2026-10-20");
+    expect(copy.answer).toContain("the output price ranges from $9.00 to $18.00");
+    const html = `<p>${copy.answer}</p>${modelBody(v, copy, ctx)}`;
+    expect(rangeMismatch(html)).toBeNull();
+    expect(rangeMismatch(html.replace("$9.00", "$8.00"))).toMatch(
+      /prose says \$8\.00 to \$18\.00, table shows \$9 to \$18/,
+    );
+  });
+
+  test("an image model priced by image output tokens quotes the image output price range", () => {
+    const img: CostMap = {
+      "gemini/acme-img-1": {
+        litellm_provider: "gemini",
+        mode: "image_generation",
+        input_cost_per_token: 1 / 1e6,
+        output_cost_per_image_token: 30 / 1e6,
+      },
+      "vertex_ai/acme-img-1": {
+        litellm_provider: "vertex_ai",
+        mode: "image_generation",
+        input_cost_per_token: 1 / 1e6,
+        output_cost_per_image_token: 25 / 1e6,
+      },
+    };
+    const v = view(img, "acme-img-1");
+    const copy = pageCopy(v, "2026-10-20");
+    expect(copy.answer).toContain(
+      "the image output price ranges from $25.00 to $30.00",
+    );
+    const html = `<p>${copy.answer}</p>${modelBody(v, copy, ctx)}`;
+    expect(rangeMismatch(html)).toBeNull();
+  });
+
   test("the check fails when prose and table disagree", () => {
     const v = view(costMap, "claude-opus-5-5");
     const copy = pageCopy(v, "2026-10-20");
