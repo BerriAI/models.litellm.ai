@@ -1,5 +1,49 @@
 [
   {
+    "slug": "2027-01-02-weave",
+    "date": "2027-01-02",
+    "title": "Weave",
+    "blurb": "Six models each wrote one Python controller to route 188 autonomous cars through an 8-lane intersection with no traffic lights.",
+    "summary": "Each model received the geometry and physics of an 8-lane, 4-way intersection with no traffic lights or stop signs and wrote one pure-Python longitudinal controller with no simulator and no retries. Valid controllers ran inside network-free sandboxes across three 32-second traffic waves totaling 188 cars and 4 priority ambulances.",
+    "method": "The intersection box is 24 m square with 4 straight lanes and 4 left-turn arcs, simulated at dt = 0.1 s with 4 substeps per tick, two-circle capsule collision checks at 1.90 m, and a 15 ms per-tick sandbox deadline. A fixed 4-phase traffic-light control cleared 60 of 188 cars with 0 collisions and 9.8 m/s average speed. Every model received the same prompt and ran once, so these are single runs.",
+    "video": "/showdown-media/2027-01-02-weave/weave.mp4",
+    "poster": "/showdown-media/2027-01-02-weave/poster.jpg",
+    "videoCaption": "Priority Surge (68 cars and 4 ambulances) for each valid controller in alphabetical order, followed by the 4-phase traffic-light control.",
+    "columns": ["Exited / 188", "Collisions", "Close Weaves", "Avg Speed"],
+    "rows": [
+      {
+        "model": "Claude Opus 5.6",
+        "cells": ["188/188", "0", "105", "18.6 m/s"],
+        "note": "Cleared every car and all 4 ambulances across all three scenarios in 0.20 ms per tick with no collisions."
+      },
+      {
+        "model": "DeepSeek V4.1 Flash",
+        "cells": ["184/188", "2", "11", "15.3 m/s"],
+        "note": "Cleared Marina Rush and Priority Surge with 0 collisions and all 4 ambulances, with 2 collisions in Platoon Crossfire."
+      },
+      {
+        "model": "Gemini Helium",
+        "cells": ["188/188", "0", "104", "16.7 m/s"],
+        "note": "Cleared every car and all 4 ambulances with 0 collisions, generating its controller in 23.9 s with low thinking level."
+      },
+      {
+        "model": "GPT-6.3 Astra",
+        "cells": ["188/188", "0", "143", "19.1 m/s"],
+        "note": "Cleared every car and all 4 ambulances in 0.16 ms per tick with 143 close weaves inside the intersection box."
+      },
+      {
+        "model": "Grok 4.7",
+        "cells": ["116/188", "6", "8", "11.5 m/s"],
+        "note": "Cleared 41 of 56 cars in Marina Rush with 0 collisions, and recorded 3 collisions in Platoon Crossfire and 3 in Priority Surge."
+      },
+      {
+        "model": "Mistral 5 Flash",
+        "cells": ["Unscored", "-", "-", "-"],
+        "note": "Its 560-line submission failed sandbox import with an IndentationError after an elif statement on line 310."
+      }
+    ]
+  },
+  {
     "slug": "2026-12-13-blind-rally",
     "date": "2026-12-13",
     "title": "Blind Rally",
