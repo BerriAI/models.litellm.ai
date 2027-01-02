@@ -7,7 +7,7 @@ import { modelProviderId } from "../../src/providerNames";
 import { getModelUsage, type ModelUsage } from "../../src/modelUsage";
 import { getVoiceUsage, type VoiceUsage } from "../../src/voiceUsage";
 import { FIRST_PARTY_PROVIDERS, type Group, type IntroPricing, type Member, type Overrides } from "./group";
-import { CHAT_MODES, IMAGE_MODES, primaryMetric, rowPrices, type Metric, type RowPrices } from "./pricing";
+import { CHAT_MODES, IMAGE_MODES, metricKey, primaryMetric, rowPrices, type Metric, type RowPrices } from "./pricing";
 import { hubProvider, isLabProvider, labFor, providerDocsUrl, providerName, type ProviderSupport } from "./providers";
 
 export type RowView = {
@@ -175,9 +175,10 @@ function flagOutliers(rows: RowView[]): void {
   const byUnit = new Map<string, RowView[]>();
   for (const r of rows) {
     if (!r.metric || r.metric.value <= 0) continue;
-    const list = byUnit.get(r.metric.unit) ?? [];
+    const key = metricKey(r.metric);
+    const list = byUnit.get(key) ?? [];
     list.push(r);
-    byUnit.set(r.metric.unit, list);
+    byUnit.set(key, list);
   }
   for (const list of byUnit.values()) {
     if (list.length < 3) continue;
@@ -345,7 +346,8 @@ export function buildModelView(
   // The prose quotes this range, so it comes from the same rows the table renders (regional and
   // GovCloud rows included). Flagged outliers and fine-tuned models, a product of their own, stay out,
   // and the table marks both.
-  const priced = rows.filter((r) => r.metric && !r.outlier && !r.fineTuned && r.metric.unit === headline?.metric?.unit);
+  const headlineKey = headline?.metric ? metricKey(headline.metric) : null;
+  const priced = rows.filter((r) => r.metric && !r.outlier && !r.fineTuned && metricKey(r.metric) === headlineKey);
   let range: ModelView["range"];
   if (new Set(priced.map((r) => r.providerName)).size > 1) {
     const sorted = [...priced].sort((a, b) => a.metric!.value - b.metric!.value);
